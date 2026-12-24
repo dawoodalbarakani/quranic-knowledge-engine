@@ -1,3 +1,3 @@
-# packages/search
+# Quranic Search
 
-Bounded context scaffold. Implementation is added in its scheduled phase.
+Supports exact whole-verse, phrase, substring and advanced regex word search. Search projections derive from staged source records and are not canonical Quran text. `GET /v1/search?q=...&mode=contains|phrase|exact&normalize=true` searches verse text. `GET /v1/search/words?q=...&mode=exact|contains` searches individual word occurrences and returns their Quran coordinates and word positions. Normalized search applies the same versioned profile used when indexing. Both endpoints accept optional `surah`, `fromAyah`, and `toAyah` filters. Page size is capped at 100; SQL is parameterized.

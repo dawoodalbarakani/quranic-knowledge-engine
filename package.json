@@ -15,7 +15,10 @@
     "data:validate": "node scripts/validate-datasets.mjs",
     "data:report": "node scripts/validate-datasets.mjs --report data/reports/validation-report.json",
     "format": "prettier --write .",
-    "data:import": "node scripts/import-datasets.mjs"
+    "data:import": "node scripts/import-datasets.mjs",
+    "search:index": "node scripts/index-search-projection.mjs",
+    "api:start": "node apps/api/src/server.mjs",
+    "collections:generate": "node scripts/generate-pattern-collections.mjs"
   },
   "devDependencies": {
     "eslint": "^9.39.0",
