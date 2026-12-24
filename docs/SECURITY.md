@@ -14,6 +14,7 @@
 - Session bearer values are random, returned once at login, and only SHA-256 digests are persisted. Sessions expire after eight hours and can be revoked.
 - Login attempts are throttled by hashed email and IP identifiers over a rolling 15-minute window (10 per email, 30 per IP). Failed attempts use a generic response to reduce account enumeration.
 - Reviewer login: `POST /v1/auth/login`; current session: `POST /v1/auth/me`; logout: `POST /v1/auth/logout`. Protected routes require an `Authorization: Bearer <token>` header.
+- The bilingual reviewer console is available at `/[locale]/review/morphology`; the web tier stores the API bearer value only in an HTTP-only, same-site cookie and proxies authenticated requests server-side.
 - Provision accounts from a trusted Development shell using environment variables and `pnpm --filter @qke/api reviewer:create`. Never pass credentials as command-line arguments or commit them.
 - The provisioning command assigns exactly one selected role and revokes all existing sessions when resetting an account password.
 - No reviewer account is created automatically. Assign a real reviewer identity only after the account owner and role are confirmed.
