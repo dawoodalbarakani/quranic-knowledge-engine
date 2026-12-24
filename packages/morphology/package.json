@@ -1,0 +1,10 @@
+{
+  "name": "@qke/morphology",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/matching.mjs",
+  "types": "./src/matching.d.mts",
+  "exports": { ".": { "types": "./src/matching.d.mts", "import": "./src/matching.mjs" } },
+  "scripts": { "test": "node --test" }
+}
