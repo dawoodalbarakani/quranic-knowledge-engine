@@ -37,7 +37,7 @@ export class SearchService {
       throw new BadRequestException('Invalid surah or ayah coordinates.');
     }
     const result = await this.database.query(
-      `SELECT d.source_record_key,d.word_position,d.text_original,wo.id AS word_occurrence_id
+      `SELECT d.source_record_key,d.word_position,d.text_original,wo.id AS word_occurrence_id,wo.canonical_occurrence_key,wo.canonical_occurrence_key
        FROM qke_search_word_documents d
        LEFT JOIN quran_word_occurrences wo ON wo.import_batch_id=d.import_batch_id AND wo.source_record_key=d.source_record_key
        WHERE d.import_batch_id=(SELECT id FROM import_batches WHERE status='imported' ORDER BY completed_at DESC LIMIT 1)

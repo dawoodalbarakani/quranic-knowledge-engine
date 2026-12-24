@@ -3,7 +3,7 @@
 - P0 Foundation: repository, workspace, architecture, database baseline, CI, local infrastructure, documentation.
 - P1 Quran data: archive intake, schema validation, source checksums, staging, reconciliation report, raw import.
 - P2 Search: detailed verse and word search; independent, reviewable collections for verse openings/endings, surah endings and shared opening/ending patterns.
-- P3 Linguistics: sourced roots, lemmas and morphology, connected to word-level exploration.
+- P3 Linguistics: morphology provenance schema, licensing gates, canonical occurrence identity support, review audit and sourced-analysis API implemented; licensed dataset ingestion and scholarly review remain blocked pending rights clearance and approved data.
 - P4 Topics: taxonomy, verse/surah topics, curated multi-surah collections.
 - P5 Entities: people, places, groups, time periods, events and mentions.
 - P6 Chronology and asbab: multiple sourced schemes/reports and scholarly assessments.

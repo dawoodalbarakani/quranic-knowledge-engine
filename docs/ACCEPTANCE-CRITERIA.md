@@ -50,3 +50,15 @@
 - `pnpm test`: 14/14 passed. `pnpm typecheck`: 4/4 workspace tasks passed. `pnpm lint`: passed. `@qke/database` and `@qke/api` production TypeScript builds passed.
 - The current imported word dataset still has no canonical word-occurrence IDs or reviewed morphology records; root navigation is UI/API-ready but cannot show sourced root links until P3 morphology ingestion is completed.
 - No production deployment was performed.
+
+
+## P3 Morphology foundation (2026-12-24)
+
+- Migration `006_morphology_provenance.sql` applied to the Development PostgreSQL database. It adds source-dataset license records, source-record/version/checksum/confidence fields for analyses, stable canonical occurrence coordinate keys, review-event audit, and a guarded reviewed-analysis state.
+- A morphology analysis cannot become `reviewed` unless its knowledge claim is approved, at least one source reference is attached, and any linked dataset has an approved license record with explicit commercial-use and redistribution permission, reviewer attribution and review timestamp.
+- The reviewed-root view now requires the approved claim/source-reference gate and an approved license state for linked datasets. Multiple analyses remain representable per word occurrence; source identity is unique only where the source supplies an analysis key.
+- Word-analysis API responses include dataset/version/license metadata and structured source citations. Verse-word responses expose the canonical coordinate key when canonical occurrences exist.
+- Licensing assessment documents official QAC, Quran Foundation and Tanzil terms. No external morphology dataset was downloaded or imported; QAC's official FAQ restricts data use to non-commercial research, while Quran Foundation terms restrict redistribution of raw/derived content and impose sync/storage conditions.
+- Current morphology datasets, roots, lemmas and analyses remain empty. This is intentional: P1 staging records do not establish a verified text edition or morphology, and no source has yet passed QKE's commercial/distribution rights gate.
+- Database guard tests confirmed that reviewed analyses without a source claim and analyses linked to pending-license datasets are rejected. Current root, lemma, analysis and approved dataset counts remain zero after test cleanup.
+- Validation: 19/19 unit tests, four workspace typechecks, ESLint, API TypeScript build and database package build passed. No production deployment.
