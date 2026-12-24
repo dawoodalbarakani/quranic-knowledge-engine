@@ -1,0 +1,23 @@
+{
+  "name": "quranic-knowledge-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An evidence-first, multilingual Quranic knowledge and research engine",
+  "packageManager": "pnpm@10.26.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "turbo run build",
+    "test": "node --test",
+    "lint": "eslint .",
+    "typecheck": "turbo run typecheck",
+    "data:validate": "node scripts/validate-datasets.mjs",
+    "data:report": "node scripts/validate-datasets.mjs --report data/reports/validation-report.json",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "eslint": "^9.39.0",
+    "prettier": "^3.6.2",
+    "turbo": "^2.6.1",
+    "typescript": "^5.9.3"
+  }
+}
