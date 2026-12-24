@@ -39,5 +39,10 @@ test('reviewer workbench exposes bilingual decision actions and required rationa
 test('reviewer workbench page redirects anonymous sessions to sign-in', () => {
   const page = read('../apps/web/src/app/[locale]/review/morphology/page.tsx');
   assert.match(page, /qke_reviewer_session/);
+  assert.match(page, /v1\/auth\/me/);
+  assert.match(page, /qke\.morphology\.review\.decide/);
+  assert.match(page, /canDecide=\{canDecide\}/);
   assert.match(page, /morphology\/login/);
+  const workbench = read('../apps/web/src/components/review/morphology-workbench.tsx');
+  assert.match(workbench, /canDecide && \(status === 'unreviewed'/);
 });

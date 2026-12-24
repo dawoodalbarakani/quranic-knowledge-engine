@@ -21,7 +21,7 @@ type ReviewEvent = { id: string; previous_status: string | null; new_status: str
 
 const STATUSES = ['unreviewed', 'suggested', 'reviewed', 'rejected'] as const;
 
-export function MorphologyWorkbench({ locale, initialAnalyses }: { locale: string; initialAnalyses: ReviewAnalysis[] }) {
+export function MorphologyWorkbench({ locale, initialAnalyses, canDecide }: { locale: string; initialAnalyses: ReviewAnalysis[]; canDecide: boolean }) {
   const ar = locale === 'ar';
   const router = useRouter();
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('unreviewed');
@@ -166,7 +166,7 @@ export function MorphologyWorkbench({ locale, initialAnalyses }: { locale: strin
                 </button>
                 {eventsOpen && <div className="mt-3 space-y-3">{events.length ? events.map((event) => <div key={event.id} className="border-s-2 border-border ps-4 text-xs"><p className="font-medium">{label(event.new_status)} · {event.reviewer_label}</p><p className="mt-1 text-muted-foreground">{event.rationale}</p><p className="mt-1 text-muted-foreground">{new Date(event.created_at).toLocaleString(locale)}</p></div>) : <p className="text-xs text-muted-foreground">{ar ? 'لا توجد قرارات مسجلة.' : 'No recorded decisions.'}</p>}</div>}
               </div>
-              {(status === 'unreviewed' || status === 'suggested') && <div className="border-t border-border pt-5">
+              {canDecide && (status === 'unreviewed' || status === 'suggested') && <div className="border-t border-border pt-5">
                 <label htmlFor="review-rationale" className="flex items-center gap-2 text-sm font-semibold"><MessageSquareText className="size-4 text-muted-foreground" />{ar ? 'تعليل القرار' : 'Decision rationale'} <span className="text-xs font-normal text-muted-foreground">{ar ? '(10 أحرف على الأقل)' : '(at least 10 characters)'}</span></label>
                 <textarea id="review-rationale" rows={4} minLength={10} maxLength={4000} value={rationale} onChange={(event) => setRationale(event.target.value)}
                   placeholder={ar ? 'اذكر سبب اعتماد التحليل أو رفضه، مع الإشارة إلى الدليل…' : 'Explain the evidence supporting approval or rejection…'}
@@ -177,6 +177,7 @@ export function MorphologyWorkbench({ locale, initialAnalyses }: { locale: strin
                 </div>
                 <p className="mt-3 text-[11px] leading-5 text-muted-foreground">{ar ? 'الاعتماد مشروط بوجود دعوى مصدر معتمدة وإحالات موثقة وترخيص مجموعة بيانات مقبول.' : 'Approval requires an approved source claim, source citations, and an approved dataset license.'}</p>
               </div>}
+              {!canDecide && (status === 'unreviewed' || status === 'suggested') && <p className="border-t border-border pt-4 text-xs leading-6 text-muted-foreground">{ar ? 'حسابك يملك صلاحية الاطلاع فقط. يلزم دور المراجع الأول أو مسؤول النظام لتسجيل القرارات.' : 'Your account has read-only access. A senior reviewer or administrator role is required to record decisions.'}</p>}
             </div>
           </Card>}
       </section>
