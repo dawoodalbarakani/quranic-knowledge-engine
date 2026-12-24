@@ -97,7 +97,7 @@ export class MorphologyReviewController {
       try { await client.query('ROLLBACK'); } catch { /* transaction may already be closed */ }
       if (error instanceof BadRequestException || error instanceof ConflictException || error instanceof UnauthorizedException) throw error;
       const message = error instanceof Error ? error.message : '';
-      if (message.includes('requires an approved source claim') || message.includes('requires at least one source reference') || message.includes('licensing before review')) {
+      if (message.includes('requires a source claim') || message.includes('requires an approved source claim') || message.includes('requires at least one source reference') || message.includes('licensing before review')) {
         throw new ConflictException('This analysis does not yet satisfy the provenance and licensing requirements for approval.');
       }
       throw error;

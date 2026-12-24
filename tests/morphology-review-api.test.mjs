@@ -45,3 +45,10 @@ test('review decisions require dedicated permission, rationale, row locking and 
   assert.match(migration, /reviewer_user_id uuid REFERENCES qke_users/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION qke_audit_morphology_review/);
 });
+
+test('provenance guard failures are translated into review conflicts', () => {
+  assert.match(controller, /message\.includes\('requires a source claim'\)/);
+  assert.match(controller, /message\.includes\('requires an approved source claim'\)/);
+  assert.match(controller, /message\.includes\('requires at least one source reference'\)/);
+  assert.match(controller, /message\.includes\('licensing before review'\)/);
+});
