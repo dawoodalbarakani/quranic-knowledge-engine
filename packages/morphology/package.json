@@ -5,6 +5,14 @@
   "type": "module",
   "main": "./src/matching.mjs",
   "types": "./src/matching.d.mts",
-  "exports": { ".": { "types": "./src/matching.d.mts", "import": "./src/matching.mjs" } },
-  "scripts": { "test": "node --test" }
+  "exports": {
+    ".": {
+      "types": "./src/matching.d.mts",
+      "import": "./src/matching.mjs"
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "align": "node src/adapter.mjs"
+  }
 }
