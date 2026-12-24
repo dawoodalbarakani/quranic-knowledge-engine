@@ -7,7 +7,10 @@
     "dev": "tsx watch src/main.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "reviewer:create": "tsx src/auth/create-reviewer.ts",
+    "test:auth": "tsx --test ../../tests/morphology-auth-crypto.test.ts",
+    "test:auth:db": "tsx --test ../../tests/morphology-auth-db.test.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.15",

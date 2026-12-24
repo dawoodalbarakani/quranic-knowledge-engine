@@ -1,9 +1,12 @@
-import { BadRequestException, Controller, Get, Inject, Param, ParseUUIDPipe, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, ConflictException, Controller, Get, Inject, Param, ParseUUIDPipe, Post, Body, Req, Query, UseGuards, UnauthorizedException } from '@nestjs/common';
 import { PostgresDatabase } from '@qke/database';
 import { DATABASE } from '../database/database.token.js';
-import { ReviewerAuthGuard } from './reviewer-auth.guard.js';
+import { ReviewerAuthGuard } from '../auth/reviewer-auth.guard.js';
+import { ReviewerDecisionGuard } from '../auth/reviewer-decision.guard.js';
+import type { AuthenticatedReviewer } from '../auth/auth.service.js';
 
 const REVIEW_STATUSES = new Set(['unreviewed', 'suggested', 'reviewed', 'rejected']);
+interface ReviewerRequest { reviewer?: AuthenticatedReviewer }
 
 @Controller('v1/review/morphology')
 @UseGuards(ReviewerAuthGuard)
@@ -48,9 +51,58 @@ export class MorphologyReviewController {
   @Get(':analysisId/events')
   async events(@Param('analysisId', new ParseUUIDPipe()) analysisId: string) {
     const result = await this.database.query(
-      `SELECT id,previous_status,new_status,reviewer_label,rationale,source_reference_id,created_at
+      `SELECT id,previous_status,new_status,reviewer_user_id,reviewer_label,rationale,source_reference_id,created_at
        FROM qke_morphology_review_events WHERE analysis_id=$1 ORDER BY created_at DESC,id DESC`, [analysisId]
     );
     return { analysisId, events: result.rows };
+  }
+
+  @Post(':analysisId/decision')
+  @UseGuards(ReviewerDecisionGuard)
+  async decide(
+    @Param('analysisId', new ParseUUIDPipe()) analysisId: string,
+    @Body() body: { decision?: unknown; rationale?: unknown } | undefined,
+    @Req() request: ReviewerRequest
+  ) {
+    const reviewer = request.reviewer;
+    if (!reviewer) throw new UnauthorizedException();
+    if (body?.decision !== 'reviewed' && body?.decision !== 'rejected') {
+      throw new BadRequestException('decision must be reviewed or rejected.');
+    }
+    if (typeof body?.rationale !== 'string' || body.rationale.trim().length < 10 || body.rationale.trim().length > 4000) {
+      throw new BadRequestException('rationale must contain 10..4000 characters.');
+    }
+    const client = await this.database.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const current = await client.query<{ id: string; review_status: string }>(
+        'SELECT id,review_status FROM word_analyses WHERE id=$1 FOR UPDATE', [analysisId]
+      );
+      if (!current.rowCount) {
+        await client.query('ROLLBACK');
+        throw new BadRequestException('Morphology analysis was not found.');
+      }
+      if (!['unreviewed', 'suggested'].includes(current.rows[0]!.review_status)) {
+        await client.query('ROLLBACK');
+        throw new ConflictException('This analysis already has a final review decision.');
+      }
+      await client.query("SELECT set_config('qke.reviewer_user_id',$1,true)", [reviewer.id]);
+      const updated = await client.query(
+        'UPDATE word_analyses SET review_status=$2,reviewed_at=now(),reviewed_by=$3,review_rationale=$4 WHERE id=$1 RETURNING id,word_occurrence_id,review_status,reviewed_at,reviewed_by,review_rationale',
+        [analysisId, body!.decision, reviewer.email, body!.rationale!.trim()]
+      );
+      await client.query('COMMIT');
+      return { analysis: updated.rows[0], reviewer: { id: reviewer.id, email: reviewer.email } };
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch { /* transaction may already be closed */ }
+      if (error instanceof BadRequestException || error instanceof ConflictException || error instanceof UnauthorizedException) throw error;
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes('requires an approved source claim') || message.includes('requires at least one source reference') || message.includes('licensing before review')) {
+        throw new ConflictException('This analysis does not yet satisfy the provenance and licensing requirements for approval.');
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }
