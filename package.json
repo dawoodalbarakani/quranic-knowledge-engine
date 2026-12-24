@@ -1,13 +1,12 @@
 {
   "name": "quranic-knowledge-engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "An evidence-first, multilingual Quranic knowledge and research engine",
   "packageManager": "pnpm@10.26.0",
-  "engines": {
-    "node": ">=22"
-  },
+  "engines": {"node": ">=22"},
   "scripts": {
+    "dev": "turbo run dev --parallel",
     "build": "turbo run build",
     "test": "node --test",
     "lint": "eslint .",
@@ -17,16 +16,11 @@
     "format": "prettier --write .",
     "data:import": "node scripts/import-datasets.mjs",
     "search:index": "node scripts/index-search-projection.mjs",
-    "api:start": "node apps/api/src/server.mjs",
+    "api:start": "pnpm --filter @qke/api start",
+    "api:dev": "pnpm --filter @qke/api dev",
+    "web:dev": "pnpm --filter @qke/web dev",
+    "web:start": "pnpm --filter @qke/web start",
     "collections:generate": "node scripts/generate-pattern-collections.mjs"
   },
-  "devDependencies": {
-    "eslint": "^9.39.0",
-    "prettier": "^3.6.2",
-    "turbo": "^2.6.1",
-    "typescript": "^5.9.3"
-  },
-  "dependencies": {
-    "pg": "^8.16.3"
-  }
+  "devDependencies": {"eslint": "^9.39.0", "prettier": "^3.6.2", "turbo": "^2.6.1", "typescript": "^5.9.3"}
 }

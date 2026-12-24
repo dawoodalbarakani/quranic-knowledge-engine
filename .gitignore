@@ -18,3 +18,8 @@ data/reports/*
 .DS_Store
 
 !data/reports/p1-import-validation.json
+
+.next
+.next-*
+.turbo/
+*.tsbuildinfo

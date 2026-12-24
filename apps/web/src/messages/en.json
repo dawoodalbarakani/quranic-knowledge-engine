@@ -1,0 +1,75 @@
+{
+  "navigation": {
+    "home": "Home",
+    "search": "Quran Search",
+    "collections": "Collections",
+    "quran": "Quran",
+    "about": "About"
+  },
+  "home": {
+    "eyebrow": "Quranic Knowledge Platform",
+    "title": "Explore the Quran with depth",
+    "description": "Search the Quranic text, trace words to their roots, and explore documented patterns and collections in a calm research experience.",
+    "searchPlaceholder": "Search a word or phrase in the Quran",
+    "searchAction": "Search the Quran",
+    "explore": "Explore collections",
+    "searchTitle": "Comprehensive Quran Search",
+    "searchDescription": "Search exact text, phrases, partial words, or individual words.",
+    "collectionsTitle": "Quranic Pattern Collections",
+    "collectionsDescription": "Discover verses and surahs that share similar openings, endings, and textual patterns.",
+    "featuresTitle": "Paths of exploration",
+    "featureSearch": "Detailed search",
+    "featureSearchText": "Exact, phrase, and word search with normalization and surah/ayah filters.",
+    "featureRoots": "Roots and morphology",
+    "featureRootsText": "Move from a word to its morphological analyses and root, with provenance and review status.",
+    "featurePatterns": "Pattern collections",
+    "featurePatternsText": "Explore verse openings, endings, and recurring patterns across surahs."
+  },
+  "search": {
+    "title": "Quran Search",
+    "description": "Search verse text or individual Quranic words, and refine the matching mode and range.",
+    "query": "Search query",
+    "placeholder": "Example: Alhamdu lillahi rabbil alamin",
+    "mode": "Match mode",
+    "contains": "Contains",
+    "exact": "Exact match",
+    "phrase": "Exact phrase",
+    "word": "Word",
+    "normalize": "Normalize Arabic letter forms for search",
+    "surah": "Surah number (optional)",
+    "from": "From ayah",
+    "to": "To ayah",
+    "submit": "Search",
+    "results": "Search results",
+    "noResults": "No results found. Try another phrase or matching mode.",
+    "loading": "Searching…",
+    "error": "The search could not be completed. Check the API connection and try again.",
+    "words": "Search Quran words",
+    "verses": "Search verses",
+    "position": "Surah {surah}, Ayah {ayah}",
+    "count": "Results: {count}"
+  },
+  "collections": {
+    "title": "Quranic Pattern Collections",
+    "description": "Collections derived from textual similarities and subject to scholarly review. Only approved collections are published here.",
+    "empty": "There are no published collections yet.",
+    "open": "View verses",
+    "verse": "Surah {surah} · Ayah {ayah}"
+  },
+  "common": {
+    "brand": "Midad",
+    "language": "Language",
+    "arabic": "العربية",
+    "english": "English",
+    "back": "Back",
+    "loading": "Loading",
+    "apiUnavailable": "The data service is currently unavailable.",
+    "source": "Source & review",
+    "footer": "A research and knowledge project; it does not replace tafsir or specialist scholarly judgment."
+  },
+  "quran": {
+    "title": "The Noble Quran",
+    "description": "Browse and research the Quranic text through its source records, word positions, and verified search projections.",
+    "action": "Open Quran search"
+  }
+}

@@ -1,7 +1,9 @@
 export default [
   {
+    ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**', '**/.next/**', '**/.next-*/**']
+  },
+  {
     files: ['**/*.mjs', '**/*.js'],
-    ignores: ['node_modules/**', 'dist/**', 'coverage/**'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

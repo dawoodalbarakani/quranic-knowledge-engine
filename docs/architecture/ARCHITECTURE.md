@@ -3,12 +3,21 @@
 ## Context
 QKE is a research and discovery platform over Quranic text and carefully sourced knowledge. It is not a tafsir authority and does not replace scholarly judgment.
 
+## Monorepo
+- pnpm workspace + Turborepo.
+- `apps/api`: NestJS + TypeScript modular monolith.
+- `apps/web`: Next.js App Router + TypeScript, next-intl, shadcn/ui.
+- `apps/cli`, `apps/worker`: planned delivery processes; no microservices.
+- `packages/database`: PostgreSQL infrastructure adapter using `pg` and parameterized SQL; no ORM.
+- `packages/search`, `packages/normalization`, `packages/quran-text`, `packages/morphology`, `packages/topics`, `packages/entities`, `packages/evidence`, `packages/sources`, `packages/importer`, `packages/core`: shared domain/application capabilities.
+
 ## Architectural style
 - Modular monolith with explicit bounded contexts.
 - Clean Architecture: domain -> application ports -> infrastructure adapters.
 - Domain packages do not import application or infrastructure packages.
-- REST API and worker are delivery mechanisms over shared application use cases.
-- PostgreSQL is the system of record; Redis is disposable cache/queue infrastructure.
+- NestJS REST API and worker are delivery mechanisms over shared application use cases.
+- PostgreSQL is the only database in development and production; Redis is disposable cache/queue infrastructure.
+- SQL is explicit and parameterized through `pg`; no Drizzle, Prisma, TypeORM, or other ORM.
 - No microservices until independently measured scaling or ownership needs justify extraction.
 
 ## Bounded contexts
@@ -31,8 +40,7 @@ QKE is a research and discovery platform over Quranic text and carefully sourced
 - Import batches are idempotent and retain source checksums.
 
 ## Runtime topology
-React web -> REST API -> application services -> domain ports -> PostgreSQL/Redis adapters.
-Worker consumes import/reindex jobs and writes deterministic outputs. CLI supports validation, import planning and diagnostics.
+Next.js (Arabic/English routes) -> NestJS REST API -> application services -> domain ports -> PostgreSQL adapter. Worker consumes import/reindex jobs and writes deterministic outputs. CLI supports validation, import planning and diagnostics.
 
 ## Security and operations
-Use parameterized SQL, least-privilege DB roles, secret-free logs, audit trails for editorial changes, bounded imports, backups and restore tests. Local Docker Compose is development-only. No production deployment is part of P0/P1.
+Use parameterized SQL, least-privilege DB roles, secret-free logs, audit trails for editorial changes, bounded imports, backups and restore tests. Local Docker Compose is development-only. No production deployment is part of this phase.

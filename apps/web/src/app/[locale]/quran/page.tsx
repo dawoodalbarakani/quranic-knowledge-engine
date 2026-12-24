@@ -1,0 +1,6 @@
+import { getTranslations } from 'next-intl/server';
+import { BookOpenText, Search } from 'lucide-react';
+import { Link } from '@/i18n/navigation';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+export default async function QuranPage(){const t=await getTranslations('navigation');const q=await getTranslations('quran');return <div className="container-shell py-14 md:py-20"><div className="mx-auto max-w-3xl text-center"><div className="mx-auto mb-6 grid size-14 place-items-center rounded-2xl bg-secondary text-primary"><BookOpenText className="size-7"/></div><p className="text-xs tracking-[.16em] text-muted-foreground">QURAN TEXT</p><h1 className="mt-3 font-serif text-4xl font-semibold">{q('title')}</h1><p className="mt-5 text-base leading-8 text-muted-foreground">{q('description')}</p><div className="mt-8 flex justify-center"><Button asChild><Link href="/search"><Search className="size-4"/>{q('action')}</Link></Button></div></div><div className="mx-auto mt-14 max-w-3xl"><Card className="p-7 md:p-9"><p className="quran-text text-center text-2xl leading-[2.3]">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p><p className="mt-4 text-center text-xs text-muted-foreground">Al-Fatihah · 1</p></Card></div></div>;}

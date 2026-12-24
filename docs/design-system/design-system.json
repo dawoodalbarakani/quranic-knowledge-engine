@@ -1,0 +1,32 @@
+{
+  "project": "Quranic Knowledge Engine",
+  "source": {
+    "name": "UI UX Pro Max",
+    "repository": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+    "commit": "813772fca40395c162d07851e652ce9f01d1c0f1"
+  },
+  "style": "Minimalism & Swiss Style with editorial reading surfaces",
+  "layout": {"contentMaxWidth": "1120px", "spacing": "spacious", "grid": "responsive 12-column", "mobile": "single-column, no horizontal overflow"},
+  "colors": {
+    "primary": "#1E3A5F",
+    "onPrimary": "#FFFFFF",
+    "secondary": "#334155",
+    "accent": "#B45309",
+    "background": "#F8FAFC",
+    "foreground": "#0F172A",
+    "surface": "#FFFFFF",
+    "muted": "#E9EEF5",
+    "mutedForeground": "#475569",
+    "border": "#CBD5E1",
+    "link": "#2563EB"
+  },
+  "typography": {
+    "arabicDisplay": "Noto Naskh Arabic",
+    "arabicUi": "Noto Sans Arabic",
+    "latinUi": "Inter, system-ui, sans-serif",
+    "quranText": "Noto Naskh Arabic, Amiri, Traditional Arabic, serif"
+  },
+  "interaction": {"motion": "subtle transitions only", "reducedMotion": "required", "focus": "visible 2px ring", "touchTargets": "minimum 40px controls"},
+  "locales": {"supported": ["ar", "en"], "routing": "locale-prefixed", "arabicDirection": "rtl", "englishDirection": "ltr", "css": "logical properties"},
+  "componentSystem": {"name": "shadcn/ui", "primitives": "Radix UI", "styling": "Tailwind CSS v4 + semantic OKLCH CSS variables", "icons": "Lucide", "otherComponentLibraries": []}
+}

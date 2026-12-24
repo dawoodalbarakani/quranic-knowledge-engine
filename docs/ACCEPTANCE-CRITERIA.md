@@ -34,5 +34,19 @@
 - API routes implemented: `/health`, `/v1/search`, `/v1/search/words`, `/v1/verses/:surah/:ayah/words`, `/v1/words/:occurrenceId/analyses`, `/v1/roots/:rootId/occurrences`, `/v1/collections`, and `/v1/collections/:id/verses`. Root exploration exposes reviewed analyses only; no unverified roots are fabricated. The current P1 staging import has no canonical word-occurrence IDs or reviewed morphology analyses yet, so word endpoints correctly return null IDs until canonicalization and sourced morphology ingestion are completed.
 - Pattern generator currently maintains 4,128 active draft collections with 13,482 verse memberships, plus 385 retired stale candidates (1,520 historical memberships). Types include verse openings, verse endings and surah endings; generated collections remain draft pending scholarly/editorial review. The generator is repeatable and retires stale draft candidates when its generated set changes.
 - API smoke test confirmed normalized phrase search for `يا أيها الذين آمنوا` returns matching verse locations and original Uthmani text; word search for `الحمد` returns individual word positions.
-- Automated tests: 14 passing; ESLint passed. `pnpm typecheck` exits successfully but currently executes zero package tasks because workspace packages do not yet define typecheck scripts.
+- Automated tests: 14 passing; ESLint passed. The original Node.js test suite remains green.
+- No production deployment was performed.
+
+
+## Application platform shell (2026-12-24)
+
+- Workspace expanded to pnpm + Turborepo packages with `apps/api`, `apps/web`, `packages/database`, and `packages/shared`; existing Quran data, migrations and search modules were retained.
+- Backend: NestJS 11 + TypeScript modular monolith. PostgreSQL is the only database. `packages/database` wraps `pg` with explicit parameterized SQL; no ORM is installed or used.
+- Frontend: Next.js 16 App Router + TypeScript + next-intl + shadcn/ui source components (Radix primitives, Tailwind CSS v4, Lucide). Locale routes `/ar` and `/en` set the root document direction to RTL and LTR respectively.
+- UI UX Pro Max design direction researched against pinned upstream commit `813772fca40395c162d07851e652ce9f01d1c0f1`; design decisions and provenance are recorded in `docs/design-system/`.
+- Implemented pages: bilingual home, detailed verse/word search with match modes and filters, approved pattern collection listing and detail, Quran entry page, word-analysis page and reviewed-root occurrence page. Empty collection/morphology states are explicit; no unreviewed collections or invented roots are presented.
+- PostgreSQL Development container is published on `127.0.0.1:15432`; data was preserved across the Compose port mapping update. The API integration smoke test returned HTTP 200 for health, verse search and word search, with results including Al-Fatihah 1:2 for `الحمد`.
+- Next.js production build succeeded in an isolated clean build directory. HTTP smoke tests returned 200 for `/ar`, `/en`, `/ar/search`, and `/en/collections`; HTML root tags correctly reported `lang=ar dir=rtl` and `lang=en dir=ltr`.
+- `pnpm test`: 14/14 passed. `pnpm typecheck`: 4/4 workspace tasks passed. `pnpm lint`: passed. `@qke/database` and `@qke/api` production TypeScript builds passed.
+- The current imported word dataset still has no canonical word-occurrence IDs or reviewed morphology records; root navigation is UI/API-ready but cannot show sourced root links until P3 morphology ingestion is completed.
 - No production deployment was performed.

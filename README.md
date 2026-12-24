@@ -2,7 +2,7 @@
 
 An evidence-first, multilingual Quranic knowledge engine for searching, studying, connecting and reviewing Quranic text and related scholarly data.
 
-**Status:** P0 foundation and P1 source-data validation in progress. This repository is not a deployed application.
+**Status:** P0–P2 data/search foundation retained; NestJS API and Next.js bilingual application shell now implemented on Development. This repository is not a production deployment.
 
 ## Principles
 
@@ -15,29 +15,36 @@ An evidence-first, multilingual Quranic knowledge engine for searching, studying
 
 ## Stack
 
-Node.js 22+, TypeScript, pnpm workspaces, Turborepo, PostgreSQL 17, Redis 7, Docker Compose, React + TypeScript UI (later phase), REST/OpenAPI.
+Node.js 22+, TypeScript, pnpm workspaces, Turborepo, NestJS 11, Next.js 16 App Router, shadcn/ui, Tailwind CSS v4, next-intl, PostgreSQL 17 only, Redis 7, Docker Compose. Backend persistence uses `pg` and parameterized SQL; no ORM is used.
 
 ## Repository map
 
-- apps/ application entry points (API, web, worker, CLI)
-- packages/ bounded domain modules
+- apps/api: NestJS TypeScript API
+- apps/web: Next.js TypeScript App Router, shadcn/ui and Arabic/English routes
+- apps/cli, apps/worker: planned application entry points
+- packages/ bounded domain modules and PostgreSQL infrastructure adapter
 - database/ SQL migrations and seeds
 - data/original/ immutable source archives (not committed by default)
 - data/staging/ extracted source files
 - data/normalized/ derived import artifacts
 - data/reports/ validation and provenance reports
-- docs/ architecture, domain, data governance and research documentation
+- docs/ architecture, domain, data governance, research and UI/UX design-system documentation
 - scripts/ data validation and import utilities
 - tests/ automated tests and fixtures
 
 ## Local development
 
-Requirements: Node.js 22+, pnpm 10+, Docker.
+Requirements: Node.js 22+, pnpm 10+, Docker. PostgreSQL is required for both development and production; SQLite and Drizzle ORM are not used.
 
     pnpm install
     cp .env.example .env
     docker compose up -d postgres redis
     pnpm test
+    pnpm typecheck
+    pnpm lint
+    pnpm dev
+
+The API listens on `http://localhost:3000`; the web application listens on `http://localhost:3001` and is available at `/ar` and `/en`. Set `DATABASE_URL` in `.env` to the PostgreSQL service published at `127.0.0.1:15432`.
 
 Validate extracted JSON files:
 

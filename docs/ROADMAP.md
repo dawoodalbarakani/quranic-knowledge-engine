@@ -17,7 +17,8 @@
 P0/P1/P2 do not include production deployment.
 
 ## Execution status (2026-12-24)
-- P0 repository, workspace, documentation, baseline migration, CI and local service definitions created on Development.
+- P0 repository, pnpm workspace, documentation, baseline migration, CI and local PostgreSQL/Redis service definitions created on Development.
+- Application platform: NestJS 11 + TypeScript API, Next.js 16 App Router web app, shadcn/ui, Tailwind CSS v4 and next-intl (`/ar`, `/en`) implemented as a modular-monolith application shell. PostgreSQL-only persistence through `pg` and parameterized SQL; no ORM.
 - P0 migration applied successfully to the Development-local PostgreSQL container; 31 public tables exist.
 - P1 source archive structures were inspected from the two user-provided ZIP files in the analysis workspace. A validation report and SHA-256 manifest are committed separately from the archives.
 - The original archives were transferred to Development and imported into PostgreSQL staging; see the P1 execution evidence below.
