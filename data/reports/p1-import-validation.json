@@ -1,0 +1,35 @@
+{
+  "generatedAt": "2026-12-24T09:46:59.594Z",
+  "sourceFiles": {
+    "verses": {
+      "name": "quran-verses.json",
+      "sha256": "8d8b5e0d0dd6f8bbd3661f0baeba91618d3e4b9fa6ae8823c8b2486afe5a69b8"
+    },
+    "words": {
+      "name": "quran-words.json",
+      "sha256": "380c2080cb5c4639257ac4bbedb395c24fb85f04b8190532705714c830382239"
+    }
+  },
+  "ok": true,
+  "summary": {
+    "verseRecords": 6236,
+    "wordRecords": 83668,
+    "distinctSurahs": 114,
+    "distinctWordVerseKeys": 6236,
+    "numericOnlyWordRecords": 6236,
+    "markerPrefixRecords": 199,
+    "markerContainingRecords": 199,
+    "maxWordPosition": 129,
+    "nonContiguousVerses": 0,
+    "missingWordVerses": 0
+  },
+  "errors": [],
+  "warnings": [],
+  "policy": {
+    "sourceRecordsPreserved": true,
+    "numericOnlyRecordsRemoved": false,
+    "quranicMarkersRemoved": false,
+    "textRewritten": false,
+    "morphologyInferred": false
+  }
+}

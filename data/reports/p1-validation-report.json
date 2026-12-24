@@ -1,38 +1,29 @@
 {
-  "status": "PASS",
-  "generated_from": "the two user-supplied Uthmani JSON ZIP archives",
-  "source_archives": {
-    "words": {
-      "filename": "uthmani.json.zip",
-      "sha256": "d64020e85501ad3a06c658dbc8813797cbe7b0444c93b3f8f04d4f13b45ce5d3",
-      "records": 83668
-    },
-    "verses": {
-      "filename": "uthmani.json (1).zip",
-      "sha256": "2d0b0e29cf7218695de1f96472c896ac90258f80cfeb3c9fa3f6e600ef3f7cd5",
-      "records": 6236
-    }
+  "generatedAt": "2026-12-24T09:46:57.295Z",
+  "inputs": {
+    "verses": "quran-verses.json",
+    "words": "quran-words.json"
   },
-  "checks": {
-    "surah_count": 114,
-    "distinct_word_verse_keys": 6236,
-    "coordinate_mismatches_or_missing_verses": 0,
-    "duplicate_verse_ids": 0,
-    "duplicate_word_ids": 0,
-    "noncontiguous_word_positions": 0,
-    "verses_without_word_records": 0,
-    "numeric_only_word_records": 6236,
-    "marker_prefix_word_records": 199
+  "ok": true,
+  "summary": {
+    "verseRecords": 6236,
+    "wordRecords": 83668,
+    "distinctSurahs": 114,
+    "distinctWordVerseKeys": 6236,
+    "numericOnlyWordRecords": 6236,
+    "markerPrefixRecords": 199,
+    "markerContainingRecords": 199,
+    "maxWordPosition": 129,
+    "nonContiguousVerses": 0,
+    "missingWordVerses": 0
   },
+  "errors": [],
+  "warnings": [],
   "policy": {
-    "numeric_only_records_removed": false,
-    "quranic_markers_removed": false,
-    "source_text_rewritten": false,
-    "morphology_inferred": false
-  },
-  "notes": [
-    "Word records are not globally ordered by coordinate; derived views must sort by parsed coordinates.",
-    "Numeric-only records and records beginning with ۞ are preserved as source data.",
-    "Structural validation is not an independent verification of Quranic text authenticity or edition identity."
-  ]
+    "sourceRecordsPreserved": true,
+    "numericOnlyRecordsRemoved": false,
+    "quranicMarkersRemoved": false,
+    "textRewritten": false,
+    "morphologyInferred": false
+  }
 }

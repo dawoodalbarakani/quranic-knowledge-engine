@@ -6,14 +6,20 @@
       "original_filename": "uthmani.json.zip",
       "sha256": "d64020e85501ad3a06c658dbc8813797cbe7b0444c93b3f8f04d4f13b45ce5d3",
       "records": 83668,
-      "archive_copy_status": "not-yet-transferred-to-development"
+      "archive_copy_status": "transferred_to_development",
+      "validation_status": "passed",
+      "import_status": "imported_to_postgresql_staging",
+      "preservation": "original_archive_unchanged"
     },
     {
       "logical_name": "verse-level-uthmani-json",
       "original_filename": "uthmani.json (1).zip",
       "sha256": "2d0b0e29cf7218695de1f96472c896ac90258f80cfeb3c9fa3f6e600ef3f7cd5",
       "records": 6236,
-      "archive_copy_status": "not-yet-transferred-to-development"
+      "archive_copy_status": "transferred_to_development",
+      "validation_status": "passed",
+      "import_status": "imported_to_postgresql_staging",
+      "preservation": "original_archive_unchanged"
     }
   ]
 }

@@ -16,3 +16,5 @@ data/reports/*
 !data/reports/p1-validation-report.json
 *.log
 .DS_Store
+
+!data/reports/p1-import-validation.json
