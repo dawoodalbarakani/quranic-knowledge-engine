@@ -23,6 +23,8 @@ test('PostgreSQL morphology review persists reviewer identity and protects audit
     const approved = await c.query("INSERT INTO word_analyses(word_occurrence_id,root_id,source_claim_id,review_status) VALUES ($1,$2,$3,'unreviewed') RETURNING id", [occurrence.rows[0].id, root.rows[0].id, claim.rows[0].id]);
     const rejected = await c.query("INSERT INTO word_analyses(word_occurrence_id,review_status) VALUES ($1,'suggested') RETURNING id", [occurrence.rows[0].id]);
     const unsupported = await c.query("INSERT INTO word_analyses(word_occurrence_id,review_status) VALUES ($1,'unreviewed') RETURNING id", [occurrence.rows[0].id]);
+    const pendingDataset = await c.query("INSERT INTO qke_morphology_source_datasets(source_id,dataset_key,dataset_version) VALUES ($1,$2,'test-1') RETURNING id", [source.rows[0].id, 'pending-' + key]);
+    const unlicensed = await c.query("INSERT INTO word_analyses(word_occurrence_id,source_claim_id,source_dataset_id,review_status) VALUES ($1,$2,$3,'unreviewed') RETURNING id", [occurrence.rows[0].id, claim.rows[0].id, pendingDataset.rows[0].id]);
 
     await c.query("SELECT set_config('qke.reviewer_user_id',$1,true)", [reviewer.rows[0].id]);
     await c.query("UPDATE word_analyses SET review_status='reviewed',reviewed_at=now(),reviewed_by='integration reviewer',review_rationale='Verified against the temporary source reference.' WHERE id=$1", [approved.rows[0].id]);
@@ -47,6 +49,10 @@ test('PostgreSQL morphology review persists reviewer identity and protects audit
     await c.query('SAVEPOINT provenance_guard');
     await assert.rejects(() => c.query("UPDATE word_analyses SET review_status='reviewed',reviewed_at=now(),reviewed_by='test',review_rationale='Must have approved provenance.' WHERE id=$1", [unsupported.rows[0].id]), /requires a source claim/);
     await c.query('ROLLBACK TO SAVEPOINT provenance_guard');
+
+    await c.query('SAVEPOINT license_guard');
+    await assert.rejects(() => c.query("UPDATE word_analyses SET review_status='reviewed',reviewed_at=now(),reviewed_by='test',review_rationale='Dataset rights are still pending.' WHERE id=$1", [unlicensed.rows[0].id]), /licensing before review/);
+    await c.query('ROLLBACK TO SAVEPOINT license_guard');
     await c.query('ROLLBACK');
   } catch (error) {
     try { await c.query('ROLLBACK'); } catch { /* transaction already closed */ }
