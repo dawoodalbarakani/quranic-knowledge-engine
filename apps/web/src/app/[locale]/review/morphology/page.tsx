@@ -2,13 +2,16 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { AlertCircle } from 'lucide-react';
 import { MorphologyWorkbench, type ReviewAnalysis } from '@/components/review/morphology-workbench';
+import { StatusAlert } from '@/components/shared';
 
-const API = process.env.QKE_API_INTERNAL_URL ?? 'http://localhost:3000';
+export const dynamic = 'force-dynamic';
+const API = process.env.QKE_API_INTERNAL_URL ?? 'http://127.0.0.1:3000';
 type QueueResponse = { analyses: ReviewAnalysis[]; pagination: { returned: number } };
 type IdentityResponse = { reviewer: { permissions: string[] } };
 
 export default async function MorphologyReviewPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
+  const ar = locale === 'ar';
   const token = (await cookies()).get('qke_reviewer_session')?.value;
   if (!token) redirect(`/${locale}/review/morphology/login`);
 
@@ -24,11 +27,46 @@ export default async function MorphologyReviewPage({ params }: { params: Promise
       })
     ]);
   } catch {
-    return <div className="container-shell py-20"><div className="mx-auto max-w-xl rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center"><AlertCircle className="mx-auto size-7 text-destructive" /><h1 className="mt-4 font-semibold">{locale === 'ar' ? 'تعذر الاتصال بخدمة المراجعة' : 'Could not reach the review service'}</h1><p className="mt-2 text-sm text-muted-foreground">{locale === 'ar' ? 'تحقق من اتصال خدمة البيانات ثم أعد تحميل الصفحة.' : 'Check the data service connection and reload the page.'}</p></div></div>;
+    return (
+      <main className="container-shell py-16">
+        <StatusAlert
+          tone="error"
+          icon={<AlertCircle className="size-4" />}
+          title={ar ? 'تعذر الاتصال بخدمة المراجعة' : 'Could not reach the review service'}
+          className="mx-auto max-w-xl"
+        >
+          {ar ? 'تحقق من اتصال خدمة البيانات ثم أعد تحميل الصفحة.' : 'Check the data service connection and reload the page.'}
+        </StatusAlert>
+      </main>
+    );
   }
   if (response.status === 401 || response.status === 403 || identityResponse.status === 401 || identityResponse.status === 403) redirect(`/${locale}/review/morphology/login`);
-  if (!response.ok) return <div className="container-shell py-20"><div role="alert" className="mx-auto max-w-xl rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center"><AlertCircle className="mx-auto size-7 text-destructive" /><h1 className="mt-4 font-semibold">{locale === 'ar' ? 'تعذر تحميل قائمة المراجعة' : 'Could not load the review queue'}</h1><p className="mt-2 text-sm text-muted-foreground">{locale === 'ar' ? 'أعد المحاولة بعد قليل.' : 'Please try again shortly.'}</p></div></div>;
-  if (!identityResponse.ok) return <div className="container-shell py-20"><div role="alert" className="mx-auto max-w-xl rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center"><h1 className="font-semibold">{locale === 'ar' ? 'تعذر التحقق من صلاحيات المراجع' : 'Could not verify reviewer permissions'}</h1></div></div>;
+  if (!response.ok) {
+    return (
+      <main className="container-shell py-16">
+        <StatusAlert
+          tone="error"
+          icon={<AlertCircle className="size-4" />}
+          title={ar ? 'تعذر تحميل قائمة المراجعة' : 'Could not load the review queue'}
+          className="mx-auto max-w-xl"
+        >
+          {ar ? 'أعد المحاولة بعد قليل.' : 'Please try again shortly.'}
+        </StatusAlert>
+      </main>
+    );
+  }
+  if (!identityResponse.ok) {
+    return (
+      <main className="container-shell py-16">
+        <StatusAlert
+          tone="error"
+          icon={<AlertCircle className="size-4" />}
+          title={ar ? 'تعذر التحقق من صلاحيات المراجع' : 'Could not verify reviewer permissions'}
+          className="mx-auto max-w-xl"
+        />
+      </main>
+    );
+  }
   const queue = await response.json() as QueueResponse;
   const identity = await identityResponse.json() as IdentityResponse;
   const canDecide = identity.reviewer.permissions.includes('qke.morphology.review.decide');

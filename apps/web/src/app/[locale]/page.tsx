@@ -1,33 +1,183 @@
-import { ArrowLeft, ArrowRight, BookOpen, Fingerprint, Search, Shapes } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { ArrowLeft, ArrowRight, ClipboardCheck, Scale, Search, Shapes } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { StatStrip } from '@/components/shared';
+import { getDb } from '@/lib/qke-db';
 
-export default function HomePage() {
-  const t = useTranslations('home');
-  const locale = useLocale();
-  const Arrow = locale === 'ar' ? ArrowLeft : ArrowRight;
-  return <div>
-    <section className="container-shell grid gap-12 pb-20 pt-16 md:grid-cols-[1.1fr_.9fr] md:items-center md:pb-28 md:pt-24">
-      <div className="max-w-2xl">
-        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground"><span className="size-1.5 rounded-full bg-amber-600" />{t('eyebrow')}</div>
-        <h1 className="font-serif text-4xl leading-[1.45] font-semibold tracking-tight md:text-6xl md:leading-[1.35]">{t('title')}</h1>
-        <p className="mt-6 max-w-xl text-base leading-8 text-muted-foreground md:text-lg">{t('description')}</p>
-        <div className="mt-9 flex flex-wrap gap-3"><Button size="lg" asChild><Link href="/search">{t('searchAction')}<Arrow /></Link></Button><Button size="lg" variant="outline" asChild><Link href="/collections">{t('explore')}</Link></Button></div>
-      </div>
-      <div className="relative mx-auto w-full max-w-[440px]">
-        <div className="absolute -inset-5 rounded-[2rem] bg-accent/10 blur-2xl" />
-        <div className="relative overflow-hidden rounded-[1.75rem] border border-border bg-card p-8 shadow-sm md:p-10">
-          <div className="flex items-center justify-between text-xs text-muted-foreground"><span>ٱلْقُرْآنُ الْكَرِيمُ</span><span>01 : 01</span></div>
-          <div className="my-12 text-center"><p className="quran-text text-4xl leading-[2.2] md:text-5xl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p><div className="mx-auto mt-8 h-px w-20 bg-accent" /><p className="mt-5 text-xs tracking-[.18em] text-muted-foreground">AL-FATIHAH · 1</p></div>
-          <div className="flex items-center justify-between border-t border-border pt-5 text-xs text-muted-foreground"><span>Quranic text exploration</span><BookOpen className="size-4" /></div>
+export const dynamic = 'force-dynamic';
+
+async function getWorkspaceSummary() {
+  try {
+    const db = getDb();
+    const [verses, words, datasets, reviews, collections] = await Promise.all([
+      db.query<{ c: number | string }>('SELECT COUNT(*) AS c FROM qke_search_verse_documents'),
+      db.query<{ c: number | string }>('SELECT COUNT(*) AS c FROM quran_word_occurrences'),
+      db.query<{ c: number | string }>('SELECT COUNT(*) AS c FROM qke_morphology_source_datasets'),
+      db.query<{ c: number | string }>("SELECT COUNT(*) AS c FROM word_analyses WHERE review_status IN ('unreviewed', 'suggested')"),
+      db.query<{ c: number | string }>("SELECT COUNT(*) AS c FROM qke_pattern_collections WHERE review_status IN ('approved', 'published')")
+    ]);
+    return {
+      verses: Number(verses.rows[0]?.c ?? 0),
+      words: Number(words.rows[0]?.c ?? 0),
+      datasets: Number(datasets.rows[0]?.c ?? 0),
+      pendingReviews: Number(reviews.rows[0]?.c ?? 0),
+      collections: Number(collections.rows[0]?.c ?? 0)
+    };
+  } catch {
+    return null;
+  }
+}
+
+export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const ar = locale === 'ar';
+  const t = await getTranslations('home');
+  const Arrow = ar ? ArrowLeft : ArrowRight;
+  const summary = await getWorkspaceSummary();
+
+  const metrics = [
+    { label: ar ? 'الآيات المفهرسة' : 'Indexed verses', value: summary ? summary.verses : '—' },
+    { label: ar ? 'مواضع الكلمات' : 'Word occurrences', value: summary ? summary.words : '—' },
+    { label: ar ? 'مجموعات الأنماط المنشورة' : 'Published collections', value: summary ? summary.collections : '—' },
+    { label: ar ? 'مصادر الصرف المسجلة' : 'Source datasets', value: summary ? summary.datasets : '—' }
+  ];
+
+  const workflows = [
+    {
+      index: '01',
+      icon: Search,
+      title: t('featureSearch'),
+      description: t('featureSearchText'),
+      href: '/search' as const,
+      action: ar ? 'فتح البحث' : 'Open search'
+    },
+    {
+      index: '02',
+      icon: Shapes,
+      title: t('featurePatterns'),
+      description: t('featurePatternsText'),
+      href: '/collections' as const,
+      action: ar ? 'عرض المجموعات' : 'View collections'
+    },
+    {
+      index: '03',
+      icon: ClipboardCheck,
+      title: ar ? 'مراجعة التحليلات الصرفية' : 'Morphology review queue',
+      description: ar
+        ? 'تحقق من إسناد الكلمات والجذور والإحالات المصدرية قبل اعتماد أي تحليل.'
+        : 'Inspect word provenance, lemmas, roots, and citations before recording decisions.',
+      href: '/review/morphology' as const,
+      action: ar ? 'فتح طابور المراجعة' : 'Open review queue'
+    },
+    {
+      index: '04',
+      icon: Scale,
+      title: ar ? 'حوكمة تراخيص المصادر' : 'Source license governance',
+      description: ar
+        ? 'سجّل مجموعات البيانات المرشحة ووثّق شروط الاستخدام التجاري وإعادة التوزيع.'
+        : 'Register candidate datasets and audit commercial-use and redistribution terms.',
+      href: '/admin/morphology/licenses' as const,
+      action: ar ? 'إدارة التراخيص' : 'Manage licenses'
+    }
+  ];
+
+  return (
+    <div className="container-shell py-8 md:py-10">
+      <section className="grid items-stretch gap-6 lg:grid-cols-[1.25fr_0.75fr]">
+        <Card className="flex flex-col justify-between gap-7 p-6 md:p-8">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">
+              {t('eyebrow')} · {ar ? 'خادم معرفة مستقل' : 'Single-instance cloud workspace'}
+            </p>
+            <h1 className="mt-3 text-3xl font-semibold leading-tight tracking-tight text-foreground md:text-4xl">
+              {t('title')}
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground [text-wrap:pretty] md:text-[15px]">
+              {t('description')}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="lg" asChild>
+              <Link href="/search">
+                <Search className="size-4" />
+                {t('searchAction')}
+                <Arrow className="size-4" />
+              </Link>
+            </Button>
+            <Button size="lg" variant="outline" asChild>
+              <Link href="/collections">{t('explore')}</Link>
+            </Button>
+          </div>
+        </Card>
+
+        <Card className="flex flex-col justify-between gap-0 p-6 md:p-8">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>{ar ? 'سورة الفاتحة' : 'Al-Fatihah'}</span>
+            <span className="font-mono tabular-nums">01:01</span>
+          </div>
+          <div className="my-8 text-center">
+            <p className="quran-text text-3xl leading-[2.2] text-foreground md:text-[34px]">
+              بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+            </p>
+          </div>
+          <div>
+            <Separator className="mb-4" />
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>{ar ? 'نقطة انطلاق استكشاف النص القرآني' : 'Reference opening verse'}</span>
+              <Button variant="link" size="sm" asChild className="h-auto px-0 text-xs">
+                <Link href="/quran">{ar ? 'المصحف' : 'Browse'}</Link>
+              </Button>
+            </div>
+          </div>
+        </Card>
+      </section>
+
+      <StatStrip
+        items={metrics}
+        locale={locale}
+        ariaLabel={ar ? 'ملخص قاعدة البيانات' : 'Database summary'}
+        className="mt-6"
+      />
+
+      <section className="mt-10 space-y-4">
+        <div className="space-y-3">
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">{t('featuresTitle')}</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {ar
+                ? 'انتقل مباشرة إلى مسارات البحث والمراجعة وحوكمة البيانات.'
+                : 'Jump directly into search, scholarly review, and license governance workflows.'}
+            </p>
+          </div>
+          <Separator />
         </div>
-      </div>
-    </section>
-    <section className="border-y border-border bg-card/60 py-16 md:py-20"><div className="container-shell"><div className="max-w-xl"><p className="text-xs font-semibold tracking-[.16em] text-muted-foreground">DISCOVER · SEARCH · TRACE</p><h2 className="mt-3 font-serif text-3xl font-semibold md:text-4xl">{t('featuresTitle')}</h2></div>
-      <div className="mt-10 grid gap-5 md:grid-cols-3">
-        {[{icon:Search,title:t('featureSearch'),description:t('featureSearchText'),href:'/search' as const},{icon:Fingerprint,title:t('featureRoots'),description:t('featureRootsText'),href:'/search' as const},{icon:Shapes,title:t('featurePatterns'),description:t('featurePatternsText'),href:'/collections' as const}].map(({icon:Icon,title,description,href},index)=><Card key={title} className="border-transparent bg-background shadow-none"><CardHeader className="p-7"><span className="mb-6 grid size-11 place-items-center rounded-xl bg-secondary text-primary"><Icon className="size-5" /></span><span className="text-xs text-muted-foreground">0{index+1}</span><CardTitle className="mt-1 font-serif text-xl">{title}</CardTitle><CardDescription>{description}</CardDescription><Button className="mt-5 w-fit" variant="link" asChild><Link href={href}>{locale==='ar'?'استكشف':'Explore'}<Arrow /></Link></Button></CardHeader></Card>)}
-      </div></div></section>
-  </div>;
+
+        <div className="grid gap-4 md:grid-cols-2">
+          {workflows.map(({ index, icon: Icon, title, description, href, action }) => (
+            <Card key={href} className="flex flex-col justify-between gap-4 p-5 transition-colors duration-150 hover:border-primary/40">
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <Icon className="size-4 text-primary" />
+                    <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+                  </div>
+                  <span className="font-mono text-xs tabular-nums text-muted-foreground">{index}</span>
+                </div>
+                <p className="mt-2.5 text-sm leading-6 text-muted-foreground">{description}</p>
+              </div>
+              <Button variant="link" size="sm" asChild className="h-auto w-fit px-0 text-xs">
+                <Link href={href}>
+                  {action}
+                  <Arrow className="size-3.5" />
+                </Link>
+              </Button>
+            </Card>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
 }

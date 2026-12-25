@@ -4,14 +4,17 @@ import fs from 'node:fs';
 
 const read = (path) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('reviewer login keeps the bearer token in an HTTP-only same-site cookie', () => {
+test('reviewer login keeps the bearer token in an iframe-safe HTTP-only cookie with same-origin guard', () => {
   const route = read('../apps/web/src/app/api/reviewer/login/route.ts');
-  assert.match(route, /httpOnly: true/);
-  assert.match(route, /sameSite: 'lax'/);
-  assert.match(route, /secure: process\.env\.NODE_ENV === 'production'/);
-  assert.match(route, /maxAge: 8 \* 60 \* 60/);
+  const cookieHelper = read('../apps/web/src/lib/qke-session-cookie.ts');
+  assert.match(route, /verifySameOriginMutation/);
+  assert.match(route, /setSessionCookie/);
   assert.match(route, /reviewer: data\.reviewer/);
   assert.doesNotMatch(route, /accessToken: data\.accessToken/);
+  assert.match(cookieHelper, /'HttpOnly'/);
+  assert.match(cookieHelper, /'Secure', 'SameSite=None', 'Partitioned'/);
+  assert.match(cookieHelper, /SESSION_MAX_AGE = 8 \* 60 \* 60/);
+  assert.match(cookieHelper, /verifySameOriginMutation/);
 });
 
 test('reviewer API proxy reads the server cookie and forwards bearer auth', () => {

@@ -1,8 +1,10 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-const API=process.env.QKE_API_INTERNAL_URL??'http://localhost:3000';
+import { verifySameOriginMutation } from '@/lib/qke-session-cookie';
+const API=process.env.QKE_API_INTERNAL_URL??'http://127.0.0.1:3000';
 type Context={params:Promise<{path?:string[]}>};
 async function forward(request:Request,context:Context,method:'GET'|'POST'){
+ if(method==='POST'&&!verifySameOriginMutation(request))return NextResponse.json({error:'Cross-origin request denied.'},{status:403});
  const token=(await cookies()).get('qke_reviewer_session')?.value;
  if(!token)return NextResponse.json({error:'Authentication required.'},{status:401});
  const {path=[]}=await context.params;
