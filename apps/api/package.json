@@ -11,7 +11,8 @@
     "reviewer:create": "tsx src/auth/create-reviewer.ts",
     "test:auth": "tsx --test ../../tests/morphology-auth-crypto.test.ts",
     "test:auth:db": "tsx --test ../../tests/morphology-auth-db.test.ts",
-    "test:review:db": "tsx --test ../../tests/morphology-review-db.test.ts"
+    "test:review:db": "tsx --test ../../tests/morphology-review-db.test.ts",
+    "test:license:db": "tsx --test ../../tests/morphology-license-governance-db.test.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.15",

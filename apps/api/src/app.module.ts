@@ -7,13 +7,15 @@ import { CollectionsController } from './collections/collections.controller.js';
 import { MorphologyController } from './morphology/morphology.controller.js';
 import { MorphologyReviewController } from './review/review.controller.js';
 import { AuthController } from './auth/auth.controller.js';
+import { MorphologyLicenseController } from './auth/license.controller.js';
 import { AuthService } from './auth/auth.service.js';
 import { ReviewerAuthGuard } from './auth/reviewer-auth.guard.js';
 import { ReviewerDecisionGuard } from './auth/reviewer-decision.guard.js';
+import { LicenseReviewGuard } from './auth/license-review.guard.js';
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [HealthController, SearchController, CollectionsController, MorphologyController, MorphologyReviewController, AuthController],
-  providers: [SearchService, AuthService, ReviewerAuthGuard, ReviewerDecisionGuard]
+  controllers: [HealthController, SearchController, CollectionsController, MorphologyController, MorphologyReviewController, AuthController, MorphologyLicenseController],
+  providers: [SearchService, AuthService, ReviewerAuthGuard, ReviewerDecisionGuard, LicenseReviewGuard]
 })
 export class AppModule {}
