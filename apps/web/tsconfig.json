@@ -34,7 +34,6 @@
     ".next/dev/types/**/*.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
-    "middleware.ts",
     ".next-qke-build/types/**/*.ts",
     ".next-qke-build/dev/types/**/*.ts"
   ],

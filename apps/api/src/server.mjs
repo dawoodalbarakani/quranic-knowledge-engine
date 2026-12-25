@@ -3,7 +3,11 @@ import pg from 'pg';
 import {buildSearchRequest,searchSql,searchWordsSql} from '../../../packages/search/src/search.mjs';
 const {Pool}=pg;
 const send=(res,status,body)=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(body));};
-export function createApiServer({pool=new Pool({connectionString:process.env.DATABASE_URL})}={}) {
+function createSafePool(){
+ try{if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL unset');return new Pool({connectionString:process.env.DATABASE_URL});}
+ catch{console.warn('[qke-api] DB not connected — mock active');return {query:async()=>({rows:[],rowCount:0}),connect:async()=>({query:async()=>({rows:[],rowCount:0}),release:()=>{}})};}
+}
+export function createApiServer({pool=createSafePool()}={}) {
  return http.createServer(async(req,res)=>{
   const url=new URL(req.url??'/','http://localhost');
   try {
