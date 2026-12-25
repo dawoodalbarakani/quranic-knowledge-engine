@@ -30,6 +30,7 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { EmptyState, LabeledField, PageHeader, StatusAlert } from '@/components/shared';
 import { safeHttpsHref } from '@/lib/safe-url';
+import { formatDateTimeUtc } from '@/lib/format';
 
 export type ReviewAnalysis = {
   analysis_id: string; word_occurrence_id: string; canonical_occurrence_key: string | null;
@@ -309,7 +310,7 @@ export function MorphologyWorkbench({ locale, initialAnalyses, canDecide }: { lo
                         <div key={event.id} className="p-3 text-xs">
                           <p className="font-medium text-foreground">{event.previous_status ? `${label(event.previous_status)} → ` : ''}{label(event.new_status)} · {event.reviewer_label}</p>
                           <p className="mt-1 text-muted-foreground">{event.rationale}</p>
-                          <p className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">{new Date(event.created_at).toLocaleString(locale)}</p>
+                          <p className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground" dir="ltr">{formatDateTimeUtc(event.created_at)}</p>
                         </div>
                       )) : (
                         <p className="p-3 text-xs text-muted-foreground">{ar ? 'لا توجد قرارات مسجلة.' : 'No recorded decisions.'}</p>

@@ -31,6 +31,7 @@ import {
   StatStrip,
   StatusAlert
 } from '@/components/shared';
+import { formatNumber } from '@/lib/format';
 
 export type ImportBatchSummary = {
   id: string;
@@ -328,11 +329,11 @@ export function QuranImportWorkbench({
                 <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono text-[11px] tabular-nums sm:grid-cols-3">
                   <div>
                     <dt className="font-sans text-muted-foreground">{t('Verses', 'الآيات')}</dt>
-                    <dd className="text-foreground">{result.validation.summary.verseRecords.toLocaleString(ar ? 'ar' : 'en')}</dd>
+                    <dd className="text-foreground">{formatNumber(result.validation.summary.verseRecords)}</dd>
                   </div>
                   <div>
                     <dt className="font-sans text-muted-foreground">{t('Words', 'الكلمات')}</dt>
-                    <dd className="text-foreground">{result.validation.summary.wordRecords.toLocaleString(ar ? 'ar' : 'en')}</dd>
+                    <dd className="text-foreground">{formatNumber(result.validation.summary.wordRecords)}</dd>
                   </div>
                   <div>
                     <dt className="font-sans text-muted-foreground">{t('Surahs', 'السور')}</dt>
@@ -431,8 +432,8 @@ export function QuranImportWorkbench({
                     </Badge>
                   </TableCell>
                   <TableCell className="px-4 py-3 font-mono tabular-nums text-muted-foreground">
-                    {(b.report?.summary?.verseRecords ?? 0).toLocaleString(ar ? 'ar' : 'en')} /{' '}
-                    {(b.report?.summary?.wordRecords ?? 0).toLocaleString(ar ? 'ar' : 'en')}
+                    {formatNumber(b.report?.summary?.verseRecords ?? 0)} /{' '}
+                    {formatNumber(b.report?.summary?.wordRecords ?? 0)}
                   </TableCell>
                   <TableCell className="px-4 py-3 font-mono text-[11px] text-muted-foreground" dir="ltr">
                     {b.source_sha256 ? `${b.source_sha256.slice(0, 12)}…` : '—'}

@@ -292,12 +292,19 @@ CREATE TABLE IF NOT EXISTS qke_pattern_collections (
   id TEXT PRIMARY KEY,
   slug TEXT NOT NULL UNIQUE,
   title_ar TEXT NOT NULL,
-  title_en TEXT NOT NULL,
+  title_en TEXT,
   description TEXT,
   collection_kind TEXT NOT NULL,
-  matching_strategy TEXT NOT NULL DEFAULT 'exact',
+  matching_strategy TEXT NOT NULL DEFAULT 'manual',
   pattern_original TEXT NOT NULL,
-  review_status TEXT NOT NULL DEFAULT 'draft' CHECK (review_status IN ('draft', 'approved', 'published', 'rejected'))
+  pattern_normalized TEXT,
+  token_count INTEGER,
+  generation_method TEXT NOT NULL DEFAULT 'manual',
+  generation_version TEXT,
+  review_status TEXT NOT NULL DEFAULT 'draft' CHECK (review_status IN ('draft', 'under_review', 'approved', 'published', 'rejected', 'retired')),
+  metadata TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT,
+  updated_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS qke_pattern_collection_verses (
@@ -307,6 +314,7 @@ CREATE TABLE IF NOT EXISTS qke_pattern_collection_verses (
   surah_number INTEGER NOT NULL,
   ayah_number INTEGER NOT NULL,
   match_excerpt TEXT,
+  match_metadata TEXT NOT NULL DEFAULT '{}',
   position INTEGER NOT NULL,
   PRIMARY KEY (collection_id, position)
 );
@@ -321,6 +329,112 @@ CREATE TABLE IF NOT EXISTS qke_reading_bookmarks (
   UNIQUE (user_id, surah_number, ayah_number)
 );
 
+CREATE TABLE IF NOT EXISTS qke_mcp_api_keys (
+  id TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  owner_user_id TEXT NOT NULL REFERENCES qke_users(id) ON DELETE CASCADE,
+  key_prefix TEXT NOT NULL,
+  key_sha256 TEXT NOT NULL UNIQUE,
+  token_kind TEXT NOT NULL DEFAULT 'api_key' CHECK (token_kind IN ('api_key', 'bearer_pat')),
+  scopes_json TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled', 'revoked')),
+  expires_at TEXT,
+  last_used_at TEXT,
+  revoked_at TEXT,
+  created_by_user_id TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS qke_mcp_oauth_clients (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL UNIQUE,
+  client_name TEXT NOT NULL,
+  client_type TEXT NOT NULL DEFAULT 'public' CHECK (client_type IN ('public', 'confidential')),
+  client_secret_sha256 TEXT,
+  redirect_uris_json TEXT NOT NULL DEFAULT '[]',
+  grant_types_json TEXT NOT NULL DEFAULT '["authorization_code","refresh_token"]',
+  allowed_scopes_json TEXT NOT NULL DEFAULT '["quran:read","search:read","collections:read"]',
+  registration_source TEXT NOT NULL DEFAULT 'admin' CHECK (registration_source IN ('admin', 'dcr', 'cimd')),
+  metadata_url TEXT,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled', 'revoked')),
+  created_by_user_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS qke_mcp_oauth_codes (
+  code_sha256 TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES qke_users(id) ON DELETE CASCADE,
+  redirect_uri TEXT NOT NULL,
+  scopes_json TEXT NOT NULL DEFAULT '[]',
+  resource TEXT,
+  code_challenge TEXT NOT NULL,
+  code_challenge_method TEXT NOT NULL DEFAULT 'S256',
+  expires_at TEXT NOT NULL,
+  consumed_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS qke_mcp_oauth_tokens (
+  id TEXT PRIMARY KEY,
+  family_id TEXT NOT NULL,
+  token_type TEXT NOT NULL CHECK (token_type IN ('access', 'refresh')),
+  token_sha256 TEXT NOT NULL UNIQUE,
+  client_id TEXT NOT NULL,
+  user_id TEXT REFERENCES qke_users(id) ON DELETE CASCADE,
+  scopes_json TEXT NOT NULL DEFAULT '[]',
+  resource TEXT,
+  expires_at TEXT NOT NULL,
+  revoked_at TEXT,
+  replaced_by_token_id TEXT,
+  last_used_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS qke_mcp_tool_policies (
+  tool_name TEXT PRIMARY KEY,
+  domain TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+  requires_confirmation INTEGER NOT NULL DEFAULT 0 CHECK (requires_confirmation IN (0, 1)),
+  rate_limit_per_min INTEGER NOT NULL DEFAULT 60,
+  updated_by_user_id TEXT,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS qke_mcp_confirmations (
+  id TEXT PRIMARY KEY,
+  token_sha256 TEXT NOT NULL UNIQUE,
+  actor_user_id TEXT,
+  actor_label TEXT,
+  client_name TEXT,
+  tool_name TEXT NOT NULL,
+  args_json TEXT NOT NULL,
+  preview_json TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'executed', 'cancelled', 'expired')),
+  result_json TEXT,
+  expires_at TEXT NOT NULL,
+  resolved_by_user_id TEXT,
+  resolved_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS qke_mcp_audit_logs (
+  id TEXT PRIMARY KEY,
+  actor_user_id TEXT,
+  actor_label TEXT,
+  auth_method TEXT NOT NULL,
+  client_name TEXT,
+  tool_name TEXT NOT NULL,
+  action_kind TEXT NOT NULL DEFAULT 'tool_call',
+  scopes_json TEXT NOT NULL DEFAULT '[]',
+  input_summary_json TEXT NOT NULL DEFAULT '{}',
+  outcome TEXT NOT NULL CHECK (outcome IN ('ok', 'denied', 'dry_run', 'error')),
+  error_message TEXT,
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_login_attempts_email ON qke_auth_login_attempts(email_hash, attempted_at);
 CREATE INDEX IF NOT EXISTS idx_login_attempts_ip ON qke_auth_login_attempts(ip_hash, attempted_at);
 CREATE INDEX IF NOT EXISTS idx_license_events_dataset ON qke_morphology_license_events(dataset_id, created_at);
@@ -330,6 +444,12 @@ CREATE INDEX IF NOT EXISTS idx_search_words_surah ON qke_search_word_documents(s
 CREATE INDEX IF NOT EXISTS idx_quran_verses_surah ON quran_verses(surah_number, ayah_number);
 CREATE INDEX IF NOT EXISTS idx_quran_words_lookup ON quran_word_occurrences(import_batch_id, source_record_key);
 CREATE INDEX IF NOT EXISTS idx_reading_bookmarks_user ON qke_reading_bookmarks(user_id, surah_number, ayah_number);
+CREATE INDEX IF NOT EXISTS idx_mcp_api_keys_owner ON qke_mcp_api_keys(owner_user_id, status);
+CREATE INDEX IF NOT EXISTS idx_mcp_oauth_tokens_family ON qke_mcp_oauth_tokens(family_id, token_type);
+CREATE INDEX IF NOT EXISTS idx_mcp_oauth_tokens_client ON qke_mcp_oauth_tokens(client_id, revoked_at);
+CREATE INDEX IF NOT EXISTS idx_mcp_confirmations_status ON qke_mcp_confirmations(status, expires_at);
+CREATE INDEX IF NOT EXISTS idx_mcp_audit_created ON qke_mcp_audit_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_mcp_audit_tool ON qke_mcp_audit_logs(tool_name, outcome);
 `;
 
 function seedRbacSqlite(db: SqliteDbHandle) {
@@ -343,7 +463,9 @@ function seedRbacSqlite(db: SqliteDbHandle) {
     ['00000000-0000-4000-8100-000000000002', 'qke.morphology.review.decide', 'Approve or reject morphology analyses'],
     ['00000000-0000-4000-8100-000000000003', 'qke.morphology.license.review', 'Review morphology source licenses and audit trail'],
     ['00000000-0000-4000-8100-000000000004', 'qke.quran.import', 'Validate and import verified Quran JSON archives'],
-    ['00000000-0000-4000-8100-000000000005', 'qke.users.manage', 'Manage reviewer accounts, status, and role assignments']
+    ['00000000-0000-4000-8100-000000000005', 'qke.users.manage', 'Manage reviewer accounts, status, and role assignments'],
+    ['00000000-0000-4000-8100-000000000006', 'qke.mcp.manage', 'Manage MCP server credentials, OAuth 2.1 clients, tool policies, and confirmations'],
+    ['00000000-0000-4000-8100-000000000007', 'qke.audit.read', 'Read immutable MCP audit logs and governance events']
   ] as const;
   const rolePerms = [
     ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8100-000000000001'],
@@ -351,6 +473,8 @@ function seedRbacSqlite(db: SqliteDbHandle) {
     ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8100-000000000003'],
     ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8100-000000000004'],
     ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8100-000000000005'],
+    ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8100-000000000006'],
+    ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8100-000000000007'],
     ['00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8100-000000000001'],
     ['00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8100-000000000002'],
     ['00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8100-000000000001']
@@ -380,6 +504,29 @@ function ensureSqliteMigrations(db: SqliteDbHandle) {
     }
   }
   db.exec('CREATE INDEX IF NOT EXISTS idx_import_batches_sha ON import_batches(source_sha256)');
+
+  const pcCols = db.prepare('PRAGMA table_info(qke_pattern_collections)').all() as Array<{ name: string }>;
+  const pcExisting = new Set(pcCols.map((c) => c.name));
+  const pcAdditions: Array<[string, string]> = [
+    ['pattern_normalized', 'TEXT'],
+    ['token_count', 'INTEGER'],
+    ['generation_method', "TEXT NOT NULL DEFAULT 'manual'"],
+    ['generation_version', 'TEXT'],
+    ['metadata', "TEXT NOT NULL DEFAULT '{}'"],
+    ['created_at', 'TEXT'],
+    ['updated_at', 'TEXT']
+  ];
+  for (const [name, def] of pcAdditions) {
+    if (!pcExisting.has(name)) {
+      db.exec(`ALTER TABLE qke_pattern_collections ADD COLUMN ${name} ${def}`);
+    }
+  }
+
+  const pcvCols = db.prepare('PRAGMA table_info(qke_pattern_collection_verses)').all() as Array<{ name: string }>;
+  const pcvExisting = new Set(pcvCols.map((c) => c.name));
+  if (!pcvExisting.has('match_metadata')) {
+    db.exec("ALTER TABLE qke_pattern_collection_verses ADD COLUMN match_metadata TEXT NOT NULL DEFAULT '{}'");
+  }
 }
 
 function createSqliteAdapter(filePath: string): QkeDb {

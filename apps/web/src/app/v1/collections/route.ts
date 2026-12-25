@@ -1,18 +1,59 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/qke-db';
+import { isValidCollectionKind } from '@/lib/qke-patterns';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const kind = url.searchParams.get('kind')?.trim() ?? '';
+  const q = url.searchParams.get('q')?.trim() ?? '';
+
+  const params: unknown[] = [];
+  const clauses: string[] = ["pc.review_status IN ('approved', 'published')"];
+
+  if (kind && kind !== 'all') {
+    if (!isValidCollectionKind(kind)) {
+      return NextResponse.json({ error: 'Unsupported collection kind.' }, { status: 400 });
+    }
+    params.push(kind);
+    clauses.push(`pc.collection_kind = $${params.length}`);
+  }
+
   try {
     const db = getDb();
+    if (q) {
+      const escaped = q.replace(/[\\%_]/gu, '\\$&');
+      params.push(`%${escaped}%`);
+      const p = `$${params.length}`;
+      const op = db.driver === 'postgres' ? 'ILIKE' : 'LIKE';
+      clauses.push(
+        db.driver === 'postgres'
+          ? `(pc.title_ar ${op} ${p} ESCAPE '\\' OR COALESCE(pc.title_en, '') ${op} ${p} ESCAPE '\\' OR pc.pattern_original ${op} ${p} ESCAPE '\\' OR COALESCE(pc.pattern_normalized, '') ${op} ${p} ESCAPE '\\')`
+          : `(LOWER(pc.title_ar) LIKE LOWER(${p}) ESCAPE '\\' OR LOWER(COALESCE(pc.title_en, '')) LIKE LOWER(${p}) ESCAPE '\\' OR LOWER(pc.pattern_original) LIKE LOWER(${p}) ESCAPE '\\' OR LOWER(COALESCE(pc.pattern_normalized, '')) LIKE LOWER(${p}) ESCAPE '\\')`
+      );
+    }
+
     const result = await db.query(
-      `SELECT id, slug, title_ar, title_en, description, collection_kind, matching_strategy, pattern_original, review_status
-       FROM qke_pattern_collections
-       WHERE review_status IN ('approved', 'published')
-       ORDER BY title_ar`
+      `SELECT pc.id, pc.slug, pc.title_ar, pc.title_en, pc.description,
+              pc.collection_kind, pc.matching_strategy, pc.pattern_original,
+              pc.pattern_normalized, pc.token_count, pc.generation_method,
+              pc.review_status,
+              COUNT(cv.collection_id) AS verse_count
+       FROM qke_pattern_collections pc
+       LEFT JOIN qke_pattern_collection_verses cv ON cv.collection_id = pc.id
+       WHERE ${clauses.join(' AND ')}
+       GROUP BY pc.id
+       ORDER BY verse_count DESC, pc.title_ar`,
+      params
     );
-    return NextResponse.json({ collections: result.rows }, { headers: { 'Cache-Control': 'no-store' } });
+
+    const collections = result.rows.map((row) => ({
+      ...row,
+      verse_count: Number((row as { verse_count?: number | string }).verse_count ?? 0)
+    }));
+
+    return NextResponse.json({ collections }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return NextResponse.json({ error: 'Could not load collections.' }, { status: 500 });
   }

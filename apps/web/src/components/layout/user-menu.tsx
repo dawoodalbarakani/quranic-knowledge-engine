@@ -5,7 +5,9 @@ import {
   ClipboardCheck,
   LogIn,
   LogOut,
+  Plug,
   Scale,
+  Shapes,
   Upload,
   Users
 } from 'lucide-react';
@@ -63,6 +65,11 @@ export function UserMenu({ user }: { user: CurrentUserSummary | null }) {
       label: ar ? 'مراجعة الصرف' : 'Morphology review',
       icon: ClipboardCheck
     },
+    (perms.has('qke.quran.import') || perms.has('qke.morphology.review.decide')) && {
+      href: '/admin/collections',
+      label: ar ? 'إدارة الأنماط' : 'Manage patterns',
+      icon: Shapes
+    },
     perms.has('qke.morphology.license.review') && {
       href: '/admin/morphology/licenses',
       label: ar ? 'تراخيص المصادر' : 'Source licenses',
@@ -72,6 +79,11 @@ export function UserMenu({ user }: { user: CurrentUserSummary | null }) {
       href: '/admin/imports',
       label: ar ? 'استيراد المصحف' : 'Quran imports',
       icon: Upload
+    },
+    (perms.has('qke.mcp.manage') || perms.has('qke.users.manage')) && {
+      href: '/admin/mcp',
+      label: ar ? 'خادم MCP والوكلاء' : 'MCP server',
+      icon: Plug
     },
     perms.has('qke.users.manage') && {
       href: '/admin/users',

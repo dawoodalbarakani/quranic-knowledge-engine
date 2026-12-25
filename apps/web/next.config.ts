@@ -5,7 +5,7 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   output: 'standalone',
-  serverExternalPackages: ['pg', 'pg-native'],
+  serverExternalPackages: ['pg', 'pg-native', '@qke/mcp'],
   distDir: process.env.NEXT_BUILD_DIR ?? '.next',
   reactStrictMode: true,
   experimental: {

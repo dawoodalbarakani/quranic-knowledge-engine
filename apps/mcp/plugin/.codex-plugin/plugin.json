@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openai.com/schemas/agent-plugin/v1/plugin.json",
+  "name": "midad-quranic-knowledge-engine",
+  "displayName": "Midad — Quranic Knowledge Engine",
+  "description": "Evidence-first Quranic research, Arabic pattern discovery, morphology review, and full administrative MCP platform.",
+  "version": "1.0.0",
+  "author": { "name": "Midad QKE" },
+  "mcpServers": "./mcp.json",
+  "skills": [
+    "./skills/quran-research/SKILL.md",
+    "./skills/pattern-analysis/SKILL.md",
+    "./skills/morphology-governance/SKILL.md",
+    "./skills/mcp-admin-ops/SKILL.md"
+  ],
+  "extensions": {
+    "com.openai.interface": {
+      "category": "Research & Knowledge",
+      "capabilities": ["Interactive", "Read", "Write", "Admin"],
+      "defaultPrompt": "Search verified Uthmani verses and explore Quranic pattern collections using Midad.",
+      "locale": ["ar", "en"]
+    }
+  }
+}

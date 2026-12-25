@@ -9,7 +9,7 @@ export function SiteFooter() {
     <footer className="mt-10 bg-card/50">
       <Separator />
       <div className="container-shell flex flex-col gap-2 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-        <span>© {new Date().getFullYear()} {ar ? 'مِداد · محرك المعرفة القرآنية' : 'Midad · QKE'}</span>
+        <span>© {new Date().getUTCFullYear()} {ar ? 'مِداد · محرك المعرفة القرآنية' : 'Midad · QKE'}</span>
         <p>{t('footer')}</p>
       </div>
     </footer>

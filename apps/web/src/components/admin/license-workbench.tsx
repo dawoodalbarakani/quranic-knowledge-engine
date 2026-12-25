@@ -37,6 +37,7 @@ import {
   StatusAlert
 } from "@/components/shared";
 import { safeHttpsHref } from "@/lib/safe-url";
+import { formatDateTimeUtc } from "@/lib/format";
 
 export type LicenseDataset = {
   id: string;
@@ -479,7 +480,7 @@ export function LicenseWorkbench({ locale, initialDatasets }: { locale: string; 
                             {e.previous_status ? `${status(e.previous_status)} → ` : ""}
                             {status(e.new_status)}
                           </strong>
-                          <span className="font-mono text-xs tabular-nums text-muted-foreground">{new Date(e.created_at).toLocaleString(ar ? "ar" : "en")}</span>
+                          <span className="font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">{formatDateTimeUtc(e.created_at)}</span>
                         </div>
                         <p className="text-xs text-muted-foreground">
                           {e.reviewer_label} · {e.previous_status ?? t("Initial review", "مراجعة أولية")}

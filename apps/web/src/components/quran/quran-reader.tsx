@@ -35,6 +35,7 @@ import {
 import { Slider } from '@/components/ui/slider';
 import { Spinner } from '@/components/ui/spinner';
 import { EmptyState, PageHeader, StatusAlert } from '@/components/shared';
+import { formatNumber } from '@/lib/format';
 import type { SurahMeta } from '@/lib/qke-surahs';
 
 export type SurahWithCount = SurahMeta & { indexedAyahs: number };
@@ -364,7 +365,7 @@ export function QuranReader({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="font-mono text-xs tabular-nums">
-              {totalIndexed.toLocaleString(ar ? 'ar' : 'en')} {t('indexed verses', 'آية مفهرسة')}
+              {formatNumber(totalIndexed)} {t('indexed verses', 'آية مفهرسة')}
             </Badge>
             <Button
               type="button"

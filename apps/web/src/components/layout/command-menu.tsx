@@ -9,6 +9,7 @@ import {
   LogIn,
   LogOut,
   Moon,
+  Plug,
   Scale,
   Search,
   Shapes,
@@ -80,6 +81,11 @@ export function CommandMenu({
       label: ar ? 'مراجعة التحليلات الصرفية' : 'Morphology review',
       icon: ClipboardCheck
     },
+    (perms.has('qke.quran.import') || perms.has('qke.morphology.review.decide')) && {
+      href: '/admin/collections',
+      label: ar ? 'إدارة مجموعات الأنماط' : 'Manage pattern collections',
+      icon: Shapes
+    },
     perms.has('qke.morphology.license.review') && {
       href: '/admin/morphology/licenses',
       label: ar ? 'تراخيص المصادر' : 'Source licenses',
@@ -89,6 +95,11 @@ export function CommandMenu({
       href: '/admin/imports',
       label: ar ? 'استيراد المصحف' : 'Quran imports',
       icon: Upload
+    },
+    (perms.has('qke.mcp.manage') || perms.has('qke.users.manage')) && {
+      href: '/admin/mcp',
+      label: ar ? 'خادم MCP والوكلاء' : 'MCP server & AI agents',
+      icon: Plug
     },
     perms.has('qke.users.manage') && {
       href: '/admin/users',

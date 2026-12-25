@@ -22,7 +22,10 @@
     "api:dev": "npm run dev --workspace=apps/api",
     "web:dev": "npm run dev --workspace=apps/web",
     "web:start": "npm run start --workspace=apps/web",
-    "collections:generate": "node scripts/generate-pattern-collections.mjs"
+    "collections:generate": "node scripts/generate-pattern-collections.mjs",
+    "mcp:build": "npm run build --workspace=apps/mcp",
+    "mcp:start": "npm run start:http --workspace=apps/mcp",
+    "mcp:stdio": "npm run start:stdio --workspace=apps/mcp"
   },
   "devDependencies": {
     "eslint": "^9.39.0",

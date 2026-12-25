@@ -33,6 +33,7 @@ import {
   CorpusCoverageChart,
   type CoverageBucket
 } from '@/components/dashboard/corpus-coverage-chart';
+import { formatDateTimeUtc, formatNumber } from '@/lib/format';
 import type { CurrentUserSummary } from '@/lib/qke-current-user';
 
 export type DashboardActivityItem = {
@@ -73,18 +74,6 @@ export type DashboardStats = {
   recentActivity: DashboardActivityItem[];
 };
 
-function formatDateShort(raw: string | null, ar: boolean): string {
-  if (!raw) return '—';
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString(ar ? 'ar' : 'en', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
-
 function statusBadgeVariant(status: string): 'default' | 'secondary' | 'outline' | 'destructive' {
   if (status === 'imported' || status === 'reviewed' || status === 'approved') return 'default';
   if (status === 'rejected' || status === 'failed') return 'destructive';
@@ -108,7 +97,6 @@ export function DashboardOverview({
   currentUser: CurrentUserSummary | null;
 }) {
   const ar = locale === 'ar';
-  const numLocale = ar ? 'ar' : 'en';
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const perms = new Set(currentUser?.permissions ?? []);
   const canImport = perms.has('qke.quran.import');
@@ -269,12 +257,12 @@ export function DashboardOverview({
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard
               title={ar ? 'الآيات المفهرسة' : 'Indexed verses'}
-              value={stats ? stats.verses.toLocaleString(numLocale) : '—'}
+              value={stats ? formatNumber(stats.verses) : '—'}
               subtitle={
                 stats
                   ? ar
-                    ? `${versesPct.toLocaleString('ar')}% من أصل ${stats.referenceVerses.toLocaleString('ar')} آية`
-                    : `${versesPct}% of ${stats.referenceVerses.toLocaleString('en')} reference verses`
+                    ? `${formatNumber(versesPct)}% من أصل ${formatNumber(stats.referenceVerses)} آية`
+                    : `${formatNumber(versesPct)}% of ${formatNumber(stats.referenceVerses)} reference verses`
                   : ar
                     ? 'قاعدة البيانات غير متاحة'
                     : 'Database unavailable'
@@ -284,7 +272,7 @@ export function DashboardOverview({
             />
             <KpiCard
               title={ar ? 'مواضع الكلمات' : 'Word occurrences'}
-              value={stats ? stats.words.toLocaleString(numLocale) : '—'}
+              value={stats ? formatNumber(stats.words) : '—'}
               subtitle={
                 ar
                   ? 'مرتبطة بالدفعات المستوردة الموثقة'
@@ -294,24 +282,24 @@ export function DashboardOverview({
             />
             <KpiCard
               title={ar ? 'مراجعات صرفية معلّقة' : 'Pending reviews'}
-              value={stats ? stats.pendingReviews.toLocaleString(numLocale) : '—'}
+              value={stats ? formatNumber(stats.pendingReviews) : '—'}
               subtitle={
                 stats
                   ? ar
-                    ? `${stats.reviewedAnalyses.toLocaleString('ar')} تحليل معتمد`
-                    : `${stats.reviewedAnalyses.toLocaleString('en')} analyses reviewed`
+                    ? `${formatNumber(stats.reviewedAnalyses)} تحليل معتمد`
+                    : `${formatNumber(stats.reviewedAnalyses)} analyses reviewed`
                   : undefined
               }
               icon={<ClipboardCheck className="size-4" />}
             />
             <KpiCard
               title={ar ? 'مصادر الصرف والمجموعات' : 'Datasets & collections'}
-              value={stats ? (stats.datasets + stats.collections).toLocaleString(numLocale) : '—'}
+              value={stats ? formatNumber(stats.datasets + stats.collections) : '—'}
               subtitle={
                 stats
                   ? ar
-                    ? `${stats.approvedDatasets.toLocaleString('ar')} مصدر معتمد · ${stats.collections.toLocaleString('ar')} مجموعة منشورة`
-                    : `${stats.approvedDatasets} approved · ${stats.collections} published collections`
+                    ? `${formatNumber(stats.approvedDatasets)} مصدر معتمد · ${formatNumber(stats.collections)} مجموعة منشورة`
+                    : `${formatNumber(stats.approvedDatasets)} approved · ${formatNumber(stats.collections)} published collections`
                   : undefined
               }
               icon={<Scale className="size-4" />}
@@ -385,8 +373,8 @@ export function DashboardOverview({
                             </Badge>
                           </div>
                           <p className="truncate text-xs text-muted-foreground">{item.meta}</p>
-                          <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                            {formatDateShort(item.timestamp, ar)}
+                          <p className="font-mono text-[11px] tabular-nums text-muted-foreground" dir="ltr">
+                            {formatDateTimeUtc(item.timestamp)}
                           </p>
                         </div>
                       </li>
@@ -450,20 +438,20 @@ export function DashboardOverview({
           <div className="grid gap-4 sm:grid-cols-2">
             <KpiCard
               title={ar ? 'الآيات المكية المفهرسة' : 'Makkan verses indexed'}
-              value={stats ? stats.makkanIndexed.toLocaleString(numLocale) : '—'}
+              value={stats ? formatNumber(stats.makkanIndexed) : '—'}
               subtitle={
                 stats
-                  ? `${makkanPct}% · ${ar ? 'من أصل' : 'of'} ${stats.makkanTotal.toLocaleString(numLocale)}`
+                  ? `${formatNumber(makkanPct)}% · ${ar ? 'من أصل' : 'of'} ${formatNumber(stats.makkanTotal)}`
                   : undefined
               }
               footer={<Progress value={makkanPct} className="h-1.5" />}
             />
             <KpiCard
               title={ar ? 'الآيات المدنية المفهرسة' : 'Madinan verses indexed'}
-              value={stats ? stats.madinanIndexed.toLocaleString(numLocale) : '—'}
+              value={stats ? formatNumber(stats.madinanIndexed) : '—'}
               subtitle={
                 stats
-                  ? `${madinanPct}% · ${ar ? 'من أصل' : 'of'} ${stats.madinanTotal.toLocaleString(numLocale)}`
+                  ? `${formatNumber(madinanPct)}% · ${ar ? 'من أصل' : 'of'} ${formatNumber(stats.madinanTotal)}`
                   : undefined
               }
               footer={<Progress value={madinanPct} className="h-1.5" />}
@@ -552,8 +540,8 @@ export function DashboardOverview({
                         <Badge variant={statusBadgeVariant(item.status)} className="text-[11px]">
                           {item.status}
                         </Badge>
-                        <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                          {formatDateShort(item.timestamp, ar)}
+                        <span className="font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">
+                          {formatDateTimeUtc(item.timestamp)}
                         </span>
                       </div>
                     </li>

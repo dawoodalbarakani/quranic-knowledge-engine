@@ -21,6 +21,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { EmptyState, HighlightedText, LabeledField, StatusAlert } from '@/components/shared';
+import { formatNumber } from '@/lib/format';
 
 type SearchResult = {
   source_record_key: string;
@@ -309,8 +310,8 @@ export function SearchPanel() {
             <div className="flex items-center gap-2">
               <Badge variant="outline" className="font-mono text-xs tabular-nums">
                 {ar
-                  ? `${total.toLocaleString('ar')} نتيجة إجمالاً`
-                  : `${total.toLocaleString('en')} total ${total === 1 ? 'result' : 'results'}`}
+                  ? `${formatNumber(total)} نتيجة إجمالاً`
+                  : `${formatNumber(total)} total ${total === 1 ? 'result' : 'results'}`}
               </Badge>
               {total > PAGE_SIZE && (
                 <span className="font-mono text-[11px] tabular-nums text-muted-foreground" dir="ltr">

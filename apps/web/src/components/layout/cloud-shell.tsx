@@ -10,6 +10,7 @@ import {
   Languages,
   LayoutGrid,
   Moon,
+  Plug,
   Scale,
   Search,
   Shapes,
@@ -59,7 +60,9 @@ function routeTitle(pathname: string, ar: boolean): string {
   if (pathname.startsWith('/review/morphology/login')) return ar ? 'تسجيل دخول المراجع' : 'Reviewer sign in';
   if (pathname.startsWith('/review/morphology')) return ar ? 'مراجعة الصرف' : 'Morphology Review';
   if (pathname.startsWith('/admin/morphology/licenses')) return ar ? 'تراخيص المصادر' : 'Source Licenses';
+  if (pathname.startsWith('/admin/collections')) return ar ? 'إدارة الأنماط' : 'Manage Patterns';
   if (pathname.startsWith('/admin/imports')) return ar ? 'استيراد المصحف' : 'Quran Imports';
+  if (pathname.startsWith('/admin/mcp')) return ar ? 'خادم MCP' : 'MCP Server';
   if (pathname.startsWith('/admin/users')) return ar ? 'المستخدمون والأدوار' : 'Users & Roles';
   if (pathname.startsWith('/words')) return ar ? 'تحليل الكلمة' : 'Word Analysis';
   if (pathname.startsWith('/roots')) return ar ? 'استكشاف الجذر' : 'Root Explorer';
@@ -130,6 +133,12 @@ export function CloudShell({
         permission: 'qke.morphology.review.read'
       },
       {
+        href: '/admin/collections',
+        label: ar ? 'إدارة الأنماط' : 'Manage patterns',
+        icon: Shapes,
+        permission: 'qke.morphology.review.decide'
+      },
+      {
         href: '/admin/morphology/licenses',
         label: ar ? 'تراخيص المصادر' : 'Source licenses',
         icon: Scale,
@@ -142,13 +151,27 @@ export function CloudShell({
         permission: 'qke.quran.import'
       },
       {
+        href: '/admin/mcp',
+        label: ar ? 'خادم MCP والوكلاء' : 'MCP & AI Agents',
+        icon: Plug,
+        permission: 'qke.mcp.manage'
+      },
+      {
         href: '/admin/users',
         label: ar ? 'المستخدمون والأدوار' : 'Users & roles',
         icon: Users,
         permission: 'qke.users.manage'
       }
     ];
-    return all.filter((item) => !item.permission || perms.has(item.permission));
+    return all.filter((item) => {
+      if (item.href === '/admin/collections') {
+        return perms.has('qke.quran.import') || perms.has('qke.morphology.review.decide');
+      }
+      if (item.href === '/admin/mcp') {
+        return perms.has('qke.mcp.manage') || perms.has('qke.users.manage');
+      }
+      return !item.permission || perms.has(item.permission);
+    });
   }, [currentUser, ar]);
 
   const Sep = ar ? ChevronLeft : ChevronRight;

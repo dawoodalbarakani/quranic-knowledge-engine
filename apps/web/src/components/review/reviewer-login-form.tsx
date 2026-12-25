@@ -93,7 +93,12 @@ export function ReviewerLoginForm({ initialNeedsSetup }: { initialNeedsSetup?: b
         return;
       }
 
-      window.location.assign(`/${locale}/review/morphology`);
+      const nextRaw = new URLSearchParams(window.location.search).get('next') ?? '';
+      const safeNext =
+        nextRaw.startsWith('/') && !nextRaw.startsWith('//') && !nextRaw.startsWith('/\\')
+          ? nextRaw
+          : `/${locale}/review/morphology`;
+      window.location.assign(safeNext);
     } catch {
       setError(ar ? 'تعذر الاتصال بخدمة المراجعين.' : 'Could not reach the reviewer service.');
     } finally {

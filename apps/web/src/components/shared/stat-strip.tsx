@@ -1,4 +1,5 @@
 import { Card } from '@/components/ui/card';
+import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export type StatItem = {
@@ -8,16 +9,14 @@ export type StatItem = {
 
 export function StatStrip({
   items,
-  locale,
   ariaLabel,
   className
 }: {
   items: StatItem[];
-  locale: string;
+  locale?: string;
   ariaLabel?: string;
   className?: string;
 }) {
-  const numLocale = locale === 'ar' ? 'ar' : 'en';
   return (
     <Card
       aria-label={ariaLabel}
@@ -37,7 +36,7 @@ export function StatStrip({
         >
           <p className="text-xs text-muted-foreground">{item.label}</p>
           <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-foreground">
-            {typeof item.value === 'number' ? item.value.toLocaleString(numLocale) : item.value}
+            {typeof item.value === 'number' ? formatNumber(item.value) : item.value}
           </p>
         </div>
       ))}
