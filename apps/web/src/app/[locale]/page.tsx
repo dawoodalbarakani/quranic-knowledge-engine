@@ -1,30 +1,177 @@
-import { ArrowLeft, ArrowRight, ClipboardCheck, Scale, Search, Shapes } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
-import { Link } from '@/i18n/navigation';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
-import { StatStrip } from '@/components/shared';
+import {
+  DashboardOverview,
+  type DashboardActivityItem,
+  type DashboardStats
+} from '@/components/dashboard/dashboard-overview';
+import { getCurrentUser } from '@/lib/qke-current-user';
 import { getDb } from '@/lib/qke-db';
+import { SURAH_META } from '@/lib/qke-surahs';
 
 export const dynamic = 'force-dynamic';
 
-async function getWorkspaceSummary() {
+const SURAH_RANGES: Array<[number, number, string]> = [
+  [1, 12, '1–12'],
+  [13, 24, '13–24'],
+  [25, 36, '25–36'],
+  [37, 48, '37–48'],
+  [49, 60, '49–60'],
+  [61, 72, '61–72'],
+  [73, 84, '73–84'],
+  [85, 96, '85–96'],
+  [97, 105, '97–105'],
+  [106, 114, '106–114']
+];
+
+const MAJOR_SURAHS = [1, 2, 3, 4, 5, 6, 7, 9, 18, 36];
+
+async function getDashboardStats(includeActorLabels: boolean): Promise<DashboardStats | null> {
   try {
     const db = getDb();
-    const [verses, words, datasets, reviews, collections] = await Promise.all([
+    const [
+      versesRes,
+      wordsRes,
+      datasetsRes,
+      approvedDatasetsRes,
+      pendingReviewsRes,
+      reviewedAnalysesRes,
+      collectionsRes,
+      surahCountsRes,
+      importsRes,
+      reviewEventsRes,
+      licenseEventsRes
+    ] = await Promise.all([
       db.query<{ c: number | string }>('SELECT COUNT(*) AS c FROM qke_search_verse_documents'),
       db.query<{ c: number | string }>('SELECT COUNT(*) AS c FROM quran_word_occurrences'),
       db.query<{ c: number | string }>('SELECT COUNT(*) AS c FROM qke_morphology_source_datasets'),
-      db.query<{ c: number | string }>("SELECT COUNT(*) AS c FROM word_analyses WHERE review_status IN ('unreviewed', 'suggested')"),
-      db.query<{ c: number | string }>("SELECT COUNT(*) AS c FROM qke_pattern_collections WHERE review_status IN ('approved', 'published')")
+      db.query<{ c: number | string }>(
+        "SELECT COUNT(*) AS c FROM qke_morphology_source_datasets WHERE license_status = 'approved'"
+      ),
+      db.query<{ c: number | string }>(
+        "SELECT COUNT(*) AS c FROM word_analyses WHERE review_status IN ('unreviewed', 'suggested')"
+      ),
+      db.query<{ c: number | string }>(
+        "SELECT COUNT(*) AS c FROM word_analyses WHERE review_status = 'reviewed'"
+      ),
+      db.query<{ c: number | string }>(
+        "SELECT COUNT(*) AS c FROM qke_pattern_collections WHERE review_status IN ('approved', 'published')"
+      ),
+      db.query<{ surah_number: number | string; c: number | string }>(
+        `SELECT surah_number, COUNT(*) AS c
+         FROM qke_search_verse_documents
+         WHERE import_batch_id = (
+           SELECT id FROM import_batches WHERE status = 'imported' ORDER BY completed_at DESC LIMIT 1
+         )
+         GROUP BY surah_number`
+      ),
+      db.query<{ id: string; source_filename: string | null; status: string; created_at: string | null; completed_at: string | null }>(
+        'SELECT id, source_filename, status, created_at, completed_at FROM import_batches ORDER BY COALESCE(completed_at, created_at) DESC LIMIT 6'
+      ),
+      db.query<{ id: string; new_status: string; reviewer_label: string; created_at: string | null }>(
+        'SELECT id, new_status, reviewer_label, created_at FROM qke_morphology_review_events ORDER BY created_at DESC LIMIT 6'
+      ),
+      db.query<{ id: string; new_status: string; reviewer_label: string; created_at: string | null }>(
+        'SELECT id, new_status, reviewer_label, created_at FROM qke_morphology_license_events ORDER BY created_at DESC LIMIT 6'
+      )
     ]);
+
+    const bySurah = new Map<number, number>();
+    for (const r of surahCountsRes.rows) {
+      bySurah.set(Number(r.surah_number), Number(r.c));
+    }
+
+    const referenceVerses = SURAH_META.reduce((acc, s) => acc + s.ayahCount, 0);
+    let makkanIndexed = 0;
+    let makkanTotal = 0;
+    let madinanIndexed = 0;
+    let madinanTotal = 0;
+    for (const s of SURAH_META) {
+      const idx = bySurah.get(s.number) ?? 0;
+      if (s.revelation === 'makkah') {
+        makkanTotal += s.ayahCount;
+        makkanIndexed += idx;
+      } else {
+        madinanTotal += s.ayahCount;
+        madinanIndexed += idx;
+      }
+    }
+
+    const coverageBuckets = SURAH_RANGES.map(([start, end, label]) => {
+      let indexed = 0;
+      let reference = 0;
+      for (const s of SURAH_META) {
+        if (s.number >= start && s.number <= end) {
+          reference += s.ayahCount;
+          indexed += bySurah.get(s.number) ?? 0;
+        }
+      }
+      return { label, indexed, reference };
+    });
+
+    const topSurahs = MAJOR_SURAHS.map((num) => {
+      const meta = SURAH_META[num - 1]!;
+      return {
+        number: meta.number,
+        nameAr: meta.nameAr,
+        nameEn: meta.nameEn,
+        revelation: meta.revelation,
+        indexed: bySurah.get(meta.number) ?? 0,
+        total: meta.ayahCount
+      };
+    });
+
+    const activity: DashboardActivityItem[] = [
+      ...importsRes.rows.map((r) => ({
+        id: r.id,
+        kind: 'import' as const,
+        titleAr: 'دفعة استيراد المصحف',
+        titleEn: 'Quran archive import',
+        meta: includeActorLabels && r.source_filename ? r.source_filename : 'Uthmani JSON archive',
+        status: r.status,
+        timestamp: r.completed_at ?? r.created_at
+      })),
+      ...reviewEventsRes.rows.map((r) => ({
+        id: r.id,
+        kind: 'review' as const,
+        titleAr: 'قرار مراجعة صرفية',
+        titleEn: 'Morphology review decision',
+        meta: includeActorLabels ? r.reviewer_label : 'Scholarly review',
+        status: r.new_status,
+        timestamp: r.created_at
+      })),
+      ...licenseEventsRes.rows.map((r) => ({
+        id: r.id,
+        kind: 'license' as const,
+        titleAr: 'مراجعة ترخيص مصدر',
+        titleEn: 'Source license review',
+        meta: includeActorLabels ? r.reviewer_label : 'License governance',
+        status: r.new_status,
+        timestamp: r.created_at
+      }))
+    ]
+      .sort((a, b) => {
+        const ta = a.timestamp ? Date.parse(a.timestamp) : 0;
+        const tb = b.timestamp ? Date.parse(b.timestamp) : 0;
+        return tb - ta;
+      })
+      .slice(0, 12);
+
     return {
-      verses: Number(verses.rows[0]?.c ?? 0),
-      words: Number(words.rows[0]?.c ?? 0),
-      datasets: Number(datasets.rows[0]?.c ?? 0),
-      pendingReviews: Number(reviews.rows[0]?.c ?? 0),
-      collections: Number(collections.rows[0]?.c ?? 0)
+      verses: Number(versesRes.rows[0]?.c ?? 0),
+      referenceVerses,
+      words: Number(wordsRes.rows[0]?.c ?? 0),
+      collections: Number(collectionsRes.rows[0]?.c ?? 0),
+      datasets: Number(datasetsRes.rows[0]?.c ?? 0),
+      approvedDatasets: Number(approvedDatasetsRes.rows[0]?.c ?? 0),
+      pendingReviews: Number(pendingReviewsRes.rows[0]?.c ?? 0),
+      reviewedAnalyses: Number(reviewedAnalysesRes.rows[0]?.c ?? 0),
+      activeUsers: null,
+      makkanIndexed,
+      makkanTotal,
+      madinanIndexed,
+      madinanTotal,
+      coverageBuckets,
+      topSurahs,
+      recentActivity: activity
     };
   } catch {
     return null;
@@ -33,151 +180,7 @@ async function getWorkspaceSummary() {
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
-  const ar = locale === 'ar';
-  const t = await getTranslations('home');
-  const Arrow = ar ? ArrowLeft : ArrowRight;
-  const summary = await getWorkspaceSummary();
-
-  const metrics = [
-    { label: ar ? 'الآيات المفهرسة' : 'Indexed verses', value: summary ? summary.verses : '—' },
-    { label: ar ? 'مواضع الكلمات' : 'Word occurrences', value: summary ? summary.words : '—' },
-    { label: ar ? 'مجموعات الأنماط المنشورة' : 'Published collections', value: summary ? summary.collections : '—' },
-    { label: ar ? 'مصادر الصرف المسجلة' : 'Source datasets', value: summary ? summary.datasets : '—' }
-  ];
-
-  const workflows = [
-    {
-      index: '01',
-      icon: Search,
-      title: t('featureSearch'),
-      description: t('featureSearchText'),
-      href: '/search' as const,
-      action: ar ? 'فتح البحث' : 'Open search'
-    },
-    {
-      index: '02',
-      icon: Shapes,
-      title: t('featurePatterns'),
-      description: t('featurePatternsText'),
-      href: '/collections' as const,
-      action: ar ? 'عرض المجموعات' : 'View collections'
-    },
-    {
-      index: '03',
-      icon: ClipboardCheck,
-      title: ar ? 'مراجعة التحليلات الصرفية' : 'Morphology review queue',
-      description: ar
-        ? 'تحقق من إسناد الكلمات والجذور والإحالات المصدرية قبل اعتماد أي تحليل.'
-        : 'Inspect word provenance, lemmas, roots, and citations before recording decisions.',
-      href: '/review/morphology' as const,
-      action: ar ? 'فتح طابور المراجعة' : 'Open review queue'
-    },
-    {
-      index: '04',
-      icon: Scale,
-      title: ar ? 'حوكمة تراخيص المصادر' : 'Source license governance',
-      description: ar
-        ? 'سجّل مجموعات البيانات المرشحة ووثّق شروط الاستخدام التجاري وإعادة التوزيع.'
-        : 'Register candidate datasets and audit commercial-use and redistribution terms.',
-      href: '/admin/morphology/licenses' as const,
-      action: ar ? 'إدارة التراخيص' : 'Manage licenses'
-    }
-  ];
-
-  return (
-    <div className="container-shell py-8 md:py-10">
-      <section className="grid items-stretch gap-6 lg:grid-cols-[1.25fr_0.75fr]">
-        <Card className="flex flex-col justify-between gap-7 p-6 md:p-8">
-          <div>
-            <p className="text-xs font-medium text-muted-foreground">
-              {t('eyebrow')} · {ar ? 'خادم معرفة مستقل' : 'Single-instance cloud workspace'}
-            </p>
-            <h1 className="mt-3 text-3xl font-semibold leading-tight tracking-tight text-foreground md:text-4xl">
-              {t('title')}
-            </h1>
-            <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground [text-wrap:pretty] md:text-[15px]">
-              {t('description')}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button size="lg" asChild>
-              <Link href="/search">
-                <Search className="size-4" />
-                {t('searchAction')}
-                <Arrow className="size-4" />
-              </Link>
-            </Button>
-            <Button size="lg" variant="outline" asChild>
-              <Link href="/collections">{t('explore')}</Link>
-            </Button>
-          </div>
-        </Card>
-
-        <Card className="flex flex-col justify-between gap-0 p-6 md:p-8">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>{ar ? 'سورة الفاتحة' : 'Al-Fatihah'}</span>
-            <span className="font-mono tabular-nums">01:01</span>
-          </div>
-          <div className="my-8 text-center">
-            <p className="quran-text text-3xl leading-[2.2] text-foreground md:text-[34px]">
-              بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-            </p>
-          </div>
-          <div>
-            <Separator className="mb-4" />
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>{ar ? 'نقطة انطلاق استكشاف النص القرآني' : 'Reference opening verse'}</span>
-              <Button variant="link" size="sm" asChild className="h-auto px-0 text-xs">
-                <Link href="/quran">{ar ? 'المصحف' : 'Browse'}</Link>
-              </Button>
-            </div>
-          </div>
-        </Card>
-      </section>
-
-      <StatStrip
-        items={metrics}
-        locale={locale}
-        ariaLabel={ar ? 'ملخص قاعدة البيانات' : 'Database summary'}
-        className="mt-6"
-      />
-
-      <section className="mt-10 space-y-4">
-        <div className="space-y-3">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground">{t('featuresTitle')}</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {ar
-                ? 'انتقل مباشرة إلى مسارات البحث والمراجعة وحوكمة البيانات.'
-                : 'Jump directly into search, scholarly review, and license governance workflows.'}
-            </p>
-          </div>
-          <Separator />
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          {workflows.map(({ index, icon: Icon, title, description, href, action }) => (
-            <Card key={href} className="flex flex-col justify-between gap-4 p-5 transition-colors duration-150 hover:border-primary/40">
-              <div>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <Icon className="size-4 text-primary" />
-                    <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-                  </div>
-                  <span className="font-mono text-xs tabular-nums text-muted-foreground">{index}</span>
-                </div>
-                <p className="mt-2.5 text-sm leading-6 text-muted-foreground">{description}</p>
-              </div>
-              <Button variant="link" size="sm" asChild className="h-auto w-fit px-0 text-xs">
-                <Link href={href}>
-                  {action}
-                  <Arrow className="size-3.5" />
-                </Link>
-              </Button>
-            </Card>
-          ))}
-        </div>
-      </section>
-    </div>
-  );
+  const currentUser = await getCurrentUser();
+  const stats = await getDashboardStats(Boolean(currentUser));
+  return <DashboardOverview locale={locale} stats={stats} currentUser={currentUser} />;
 }

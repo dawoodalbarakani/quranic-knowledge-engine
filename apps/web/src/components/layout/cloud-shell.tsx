@@ -9,7 +9,6 @@ import {
   ClipboardCheck,
   Languages,
   LayoutGrid,
-  Menu,
   Moon,
   Scale,
   Search,
@@ -30,11 +29,23 @@ import {
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle
-} from '@/components/ui/sheet';
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarSeparator,
+  SidebarTrigger
+} from '@/components/ui/sidebar';
+import { CommandMenu } from '@/components/layout/command-menu';
 import { ServiceStatusBanner } from '@/components/layout/service-status-banner';
 import { SiteFooter } from '@/components/layout/site-footer';
 import { UserMenu } from '@/components/layout/user-menu';
@@ -55,19 +66,22 @@ function routeTitle(pathname: string, ar: boolean): string {
   return ar ? 'مساحة العمل' : 'Workspace';
 }
 
+type NavItem = { href: string; label: string; icon: typeof LayoutGrid; permission?: string };
+
 export function CloudShell({
   children,
-  currentUser = null
+  currentUser = null,
+  defaultSidebarOpen = true
 }: {
   children: ReactNode;
   currentUser?: CurrentUserSummary | null;
+  defaultSidebarOpen?: boolean;
 }) {
   const t = useTranslations('navigation');
   const locale = useLocale();
   const ar = locale === 'ar';
   const pathname = usePathname();
   const otherLocale = ar ? 'en' : 'ar';
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
@@ -85,10 +99,6 @@ export function CloudShell({
     setDark(next);
   }, []);
 
-  useEffect(() => {
-    setDrawerOpen(false);
-  }, [pathname]);
-
   function toggleTheme() {
     const next = !dark;
     const value = next ? 'dark' : 'light';
@@ -101,8 +111,6 @@ export function CloudShell({
       // ignore storage errors
     }
   }
-
-  type NavItem = { href: string; label: string; icon: typeof LayoutGrid; permission?: string };
 
   const primaryLinks: NavItem[] = [
     { href: '/', label: t('home'), icon: LayoutGrid },
@@ -146,162 +154,155 @@ export function CloudShell({
   const Sep = ar ? ChevronLeft : ChevronRight;
   const pageTitle = routeTitle(pathname, ar);
 
-  function renderNavList(groupLabel: string, items: NavItem[], disablePrefetch = false) {
+  function renderMenu(items: NavItem[], disablePrefetch = false) {
     return (
-      <div className="space-y-1">
-        <p className="px-3 pb-1 text-[11px] font-medium text-muted-foreground">{groupLabel}</p>
+      <SidebarMenu>
         {items.map(({ href, label, icon: Icon }) => {
           const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
           return (
-            <Button
-              key={href}
-              variant={active ? 'secondary' : 'ghost'}
-              size="sm"
-              asChild
-              className={`h-9 w-full justify-start gap-2.5 px-3 text-sm font-normal ${
-                active ? 'bg-accent font-medium text-accent-foreground hover:bg-accent' : 'text-foreground/80'
-              }`}
-            >
-              <Link
-                href={href}
-                prefetch={disablePrefetch ? false : undefined}
-                aria-current={active ? 'page' : undefined}
-              >
-                <Icon className={`size-4 shrink-0 ${active ? 'text-primary' : 'text-muted-foreground'}`} />
-                <span className="truncate">{label}</span>
-              </Link>
-            </Button>
+            <SidebarMenuItem key={href}>
+              <SidebarMenuButton asChild isActive={active} tooltip={label}>
+                <Link
+                  href={href}
+                  prefetch={disablePrefetch ? false : undefined}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  <Icon />
+                  <span>{label}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
           );
         })}
-      </div>
+      </SidebarMenu>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-40 flex h-[52px] shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => setDrawerOpen(true)}
-            aria-label={ar ? 'فتح قائمة التنقل' : 'Toggle navigation'}
-            className="size-9 shrink-0 lg:hidden"
-          >
-            <Menu className="size-4" />
-          </Button>
+    <SidebarProvider defaultOpen={defaultSidebarOpen}>
+      <Sidebar
+        side={ar ? 'right' : 'left'}
+        collapsible="icon"
+        aria-label={ar ? 'التنقل الجانبي' : 'Sidebar navigation'}
+      >
+        <SidebarHeader className="h-[52px] justify-center border-b border-sidebar-border px-2">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton size="lg" asChild tooltip={ar ? 'مِداد' : 'Midad'}>
+                <Link href="/" className="font-semibold tracking-tight">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] bg-primary text-primary-foreground">
+                    <BookOpen className="size-4" />
+                  </span>
+                  <div className="grid flex-1 text-start text-sm leading-tight">
+                    <span className="truncate font-semibold">{ar ? 'مِداد' : 'Midad'}</span>
+                    <span className="truncate text-[11px] font-normal text-muted-foreground">
+                      {ar ? 'خادم المعرفة القرآنية' : 'Quranic Cloud'}
+                    </span>
+                  </div>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarHeader>
 
-          <Link
-            href="/"
-            className="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-semibold tracking-tight text-foreground"
-          >
-            <span className="grid size-7 place-items-center rounded-[var(--radius)] bg-primary text-primary-foreground">
-              <BookOpen className="size-4" />
-            </span>
-            <span>{ar ? 'مِداد' : 'Midad'}</span>
-          </Link>
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupLabel>{ar ? 'الاستكشاف' : 'Explore'}</SidebarGroupLabel>
+            <SidebarGroupContent>{renderMenu(primaryLinks)}</SidebarGroupContent>
+          </SidebarGroup>
 
-          <Separator orientation="vertical" className="hidden h-4 sm:block" />
+          {governanceLinks.length > 0 && (
+            <>
+              <SidebarSeparator />
+              <SidebarGroup>
+                <SidebarGroupLabel>{ar ? 'المراجعة والحوكمة' : 'Governance'}</SidebarGroupLabel>
+                <SidebarGroupContent>{renderMenu(governanceLinks, true)}</SidebarGroupContent>
+              </SidebarGroup>
+            </>
+          )}
+        </SidebarContent>
 
-          <Breadcrumb className="hidden min-w-0 sm:flex" aria-label={ar ? 'مسار الصفحة' : 'Breadcrumb'}>
-            <BreadcrumbList className="flex-nowrap gap-1.5 text-xs">
-              <BreadcrumbItem className="min-w-0">
-                <span className="truncate whitespace-nowrap text-muted-foreground">
-                  {ar ? 'خادم المعرفة القرآنية' : 'Quranic Cloud'}
-                </span>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator>
-                <Sep className="size-3.5 opacity-70" aria-hidden="true" />
-              </BreadcrumbSeparator>
-              <BreadcrumbItem className="min-w-0">
-                <BreadcrumbPage className="truncate whitespace-nowrap font-medium">
-                  {pageTitle}
-                </BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-        </div>
+        <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:hidden">
+          <p className="text-[11px] font-medium text-sidebar-foreground/90">
+            {ar ? 'نسخة مستقلة موثقة' : 'Single-instance workspace'}
+          </p>
+          <p className="text-[11px] leading-4 text-muted-foreground">
+            {ar ? 'بلا تعدد مستأجرين أو جذور تخمينية.' : 'Evidence-first · single tenant.'}
+          </p>
+        </SidebarFooter>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={toggleTheme}
-            aria-label={dark ? (ar ? 'تفعيل الوضع الفاتح' : 'Switch to light mode') : (ar ? 'تفعيل الوضع الداكن' : 'Switch to dark mode')}
-            className="size-8 text-muted-foreground"
-          >
-            {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-          </Button>
-          <Button variant="outline" size="sm" asChild className="h-8 gap-1.5 px-2.5 text-xs">
-            <Link
-              href={pathname}
-              locale={otherLocale}
-              aria-label={otherLocale === 'ar' ? 'التبديل إلى العربية' : 'Switch to English'}
-            >
-              <Languages className="size-3.5 text-muted-foreground" />
-              <span className="hidden sm:inline">{otherLocale === 'ar' ? 'العربية' : 'English'}</span>
-            </Link>
-          </Button>
-          <Separator orientation="vertical" className="mx-0.5 hidden h-5 sm:block" />
-          <UserMenu user={currentUser} />
-        </div>
-      </header>
+        <SidebarRail />
+      </Sidebar>
 
-      <ServiceStatusBanner />
-
-      <div className="flex min-h-0 flex-1">
-        <aside
-          aria-label={ar ? 'التنقل الجانبي' : 'Sidebar navigation'}
-          className="hidden w-[236px] shrink-0 flex-col border-e border-border bg-card/70 px-3 py-5 lg:flex"
-        >
-          <nav className="space-y-5">
-            {renderNavList(ar ? 'الاستكشاف' : 'Explore', primaryLinks)}
-            {governanceLinks.length > 0 && (
-              <>
-                <Separator />
-                {renderNavList(ar ? 'المراجعة والحوكمة' : 'Governance', governanceLinks, true)}
-              </>
-            )}
-          </nav>
-          <div className="mt-auto space-y-1 pt-4 text-[11px] leading-5 text-muted-foreground">
-            <Separator className="mb-3" />
-            <p className="font-medium text-foreground/80">{ar ? 'نسخة مستقلة موثقة' : 'Single-instance workspace'}</p>
-            <p>{ar ? 'بلا تعدد مستأجرين أو جذور تخمينية.' : 'Evidence-first · single tenant.'}</p>
+      <SidebarInset className="min-w-0 bg-background">
+        <header className="sticky top-0 z-30 flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-3 backdrop-blur-sm sm:px-4">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <SidebarTrigger
+              className="size-8 shrink-0"
+              aria-label={ar ? 'طي أو توسيع الشريط الجانبي' : 'Toggle sidebar'}
+            />
+            <Separator orientation="vertical" className="hidden h-4 sm:block" />
+            <Breadcrumb className="hidden min-w-0 sm:flex" aria-label={ar ? 'مسار الصفحة' : 'Breadcrumb'}>
+              <BreadcrumbList className="flex-nowrap gap-1.5 text-xs">
+                <BreadcrumbItem className="min-w-0">
+                  <span className="truncate whitespace-nowrap text-muted-foreground">
+                    {ar ? 'مِداد' : 'Midad'}
+                  </span>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator>
+                  <Sep className="size-3.5 opacity-70" aria-hidden="true" />
+                </BreadcrumbSeparator>
+                <BreadcrumbItem className="min-w-0">
+                  <BreadcrumbPage className="truncate whitespace-nowrap font-medium">
+                    {pageTitle}
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
           </div>
-        </aside>
 
-        <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-          <SheetContent
-            side={ar ? 'right' : 'left'}
-            className="w-[272px] max-w-[82vw] bg-card p-4"
-          >
-            <SheetHeader className="border-b border-border px-0 pb-3 pt-0">
-              <SheetTitle className="flex items-center gap-2 text-sm font-semibold">
-                <span className="grid size-6 place-items-center rounded-[var(--radius)] bg-primary text-primary-foreground">
-                  <BookOpen className="size-3.5" />
-                </span>
-                {ar ? 'مِداد' : 'Midad'}
-              </SheetTitle>
-            </SheetHeader>
-            <nav className="space-y-5">
-              {renderNavList(ar ? 'الاستكشاف' : 'Explore', primaryLinks)}
-              {governanceLinks.length > 0 && (
-                <>
-                  <Separator />
-                  {renderNavList(ar ? 'المراجعة والحوكمة' : 'Governance', governanceLinks, true)}
-                </>
-              )}
-            </nav>
-          </SheetContent>
-        </Sheet>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <CommandMenu user={currentUser} dark={dark} onToggleTheme={toggleTheme} />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={toggleTheme}
+              aria-label={
+                dark
+                  ? ar
+                    ? 'تفعيل الوضع الفاتح'
+                    : 'Switch to light mode'
+                  : ar
+                    ? 'تفعيل الوضع الداكن'
+                    : 'Switch to dark mode'
+              }
+              className="size-8 text-muted-foreground"
+            >
+              {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </Button>
+            <Button variant="outline" size="sm" asChild className="h-8 gap-1.5 px-2.5 text-xs">
+              <Link
+                href={pathname}
+                locale={otherLocale}
+                aria-label={otherLocale === 'ar' ? 'التبديل إلى العربية' : 'Switch to English'}
+              >
+                <Languages className="size-3.5 text-muted-foreground" />
+                <span className="hidden lg:inline">{otherLocale === 'ar' ? 'العربية' : 'English'}</span>
+              </Link>
+            </Button>
+            <Separator orientation="vertical" className="mx-0.5 hidden h-5 sm:block" />
+            <UserMenu user={currentUser} />
+          </div>
+        </header>
+
+        <ServiceStatusBanner />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className="flex-1">{children}</main>
+          <div className="flex-1">{children}</div>
           <SiteFooter />
         </div>
-      </div>
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

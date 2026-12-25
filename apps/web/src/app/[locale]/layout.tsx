@@ -67,6 +67,8 @@ export default async function LocaleLayout({
   ]);
   const dir = locale === 'ar' ? 'rtl' : 'ltr';
   const isDark = cookieStore.get('qke_theme')?.value === 'dark';
+  const sidebarCookie = cookieStore.get('sidebar_state')?.value;
+  const defaultSidebarOpen = sidebarCookie !== 'false';
 
   return (
     <html
@@ -80,7 +82,9 @@ export default async function LocaleLayout({
         <NextIntlClientProvider messages={messages}>
           <DirectionProvider dir={dir}>
             <TooltipProvider>
-              <CloudShell currentUser={currentUser}>{children}</CloudShell>
+              <CloudShell currentUser={currentUser} defaultSidebarOpen={defaultSidebarOpen}>
+                {children}
+              </CloudShell>
             </TooltipProvider>
           </DirectionProvider>
         </NextIntlClientProvider>
