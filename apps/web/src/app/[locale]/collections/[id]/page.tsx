@@ -81,7 +81,7 @@ export default async function CollectionDetailPage({
         [id]
       )
     ]);
-    const childrenRes = await db.query(
+    const childrenRes = await db.query<{ id: string; title_ar: string; pattern_original: string; token_count: number | null }>(
       `SELECT id,title_ar,pattern_original,token_count
        FROM qke_pattern_collections
        WHERE parent_collection_id=$1 AND review_status IN ('approved','published')
