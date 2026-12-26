@@ -13,7 +13,7 @@ function alignedPatternTokens(searchText, displayText) {
     normalizeAlef: true, normalizeYa: true, joinVocativeYa: true
   });
   // Split the display edition without Unicode normalization so original code points remain intact.
-  const original = String(displayText ?? '').trim().split(/\\s+/u).filter(Boolean);
+  const original = String(displayText ?? '').trim().split(/\s+/u).filter(Boolean);
   // Keep "يا أيها" as one logical token while preserving its exact Uthmani spelling.
   if (tokens[0] === 'يايها' && original.length >= 2 &&
       normalizeArabic(original[0] + ' ' + original[1], {
