@@ -1,6 +1,11 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { PostgresDatabase } from '@qke/database';
-import { buildSearchRequest, searchSql, searchWordsSql } from '../../../../packages/search/src/search.mjs';
+import {
+  buildSearchRequest,
+  qulVerseSearchSql,
+  qulWordSearchSql,
+  qulSurahWordsSql
+} from '../../../../packages/search/src/qul-search.mjs';
 import { DATABASE } from '../database/database.token.js';
 
 @Injectable()
@@ -14,21 +19,29 @@ export class SearchService {
 
   async verses(params: Record<string, string | undefined>) {
     const request = this.request(params);
-    const sql = searchSql(request);
-    const result = await this.database.query(sql.text, sql.values);
+    const sql = qulVerseSearchSql(request);
+    const [count, result] = await Promise.all([
+      this.database.query(sql.countText, sql.countValues),
+      this.database.query(sql.text, sql.values)
+    ]);
     return {
       query: request.query, mode: request.mode, normalized: request.normalize,
-      pagination: { limit: request.limit, offset: request.offset }, results: result.rows
+      pagination: { limit: request.limit, offset: request.offset, total: Number(count.rows[0]?.total ?? 0) },
+      results: result.rows
     };
   }
 
   async words(params: Record<string, string | undefined>) {
     const request = this.request(params);
-    const sql = searchWordsSql(request);
-    const result = await this.database.query(sql.text, sql.values);
+    const sql = qulWordSearchSql(request);
+    const [count, result] = await Promise.all([
+      this.database.query(sql.countText, sql.countValues),
+      this.database.query(sql.text, sql.values)
+    ]);
     return {
       query: request.query, mode: request.mode, normalized: request.normalize,
-      pagination: { limit: request.limit, offset: request.offset }, results: result.rows
+      pagination: { limit: request.limit, offset: request.offset, total: Number(count.rows[0]?.total ?? 0) },
+      results: result.rows
     };
   }
 
@@ -36,13 +49,8 @@ export class SearchService {
     if (!Number.isInteger(surah) || surah < 1 || surah > 114 || !Number.isInteger(ayah) || ayah < 1) {
       throw new BadRequestException('Invalid surah or ayah coordinates.');
     }
-    const result = await this.database.query(
-      `SELECT d.source_record_key,d.word_position,d.text_original,wo.id AS word_occurrence_id,wo.canonical_occurrence_key,wo.canonical_occurrence_key
-       FROM qke_search_word_documents d
-       LEFT JOIN quran_word_occurrences wo ON wo.import_batch_id=d.import_batch_id AND wo.source_record_key=d.source_record_key
-       WHERE d.import_batch_id=(SELECT id FROM import_batches WHERE status='imported' ORDER BY completed_at DESC LIMIT 1)
-         AND d.surah_number=$1 AND d.ayah_number=$2 ORDER BY d.word_position`, [surah, ayah]
-    );
+    const sql = qulSurahWordsSql(surah, ayah);
+    const result = await this.database.query(sql.text, sql.values);
     return { surah, ayah, words: result.rows };
   }
 }

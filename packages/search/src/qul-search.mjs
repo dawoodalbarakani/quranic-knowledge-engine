@@ -3,17 +3,21 @@ const VERSE_DISPLAY = 'quran-script/uthmani-ayah-by-ayah/uthmani.json.zip';
 const WORD_SEARCH = 'quran-script/uthmani-simple-word-by-word/uthmani-simple.json.zip';
 const WORD_DISPLAY = 'quran-script/uthmani-word-by-word/uthmani.json.zip';
 
-function filters(request, alias) {
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}
+
+function filters(request, alias, words = false) {
   const clauses = [];
   const values = [];
   const bind = (value) => { values.push(value); return '$' + values.length; };
   const query = request.searchQuery;
-  if (request.mode === 'exact' || request.mode === 'word') {
-    clauses.push(alias + '.text_search = ' + bind(query));
-  } else if (request.mode === 'word') {
+  if (request.mode === 'word' && !words) {
+    clauses.push(alias + '.text_search ~* ' + bind('(^|\\\\s)' + escapeRegex(query) + '(\\\\s|$)'));
+  } else if (request.mode === 'exact' || request.mode === 'word') {
     clauses.push(alias + '.text_search = ' + bind(query));
   } else {
-    const escaped = query.replace(/[\\%_]/gu, '\\$&');
+    const escaped = query.replace(/[\\\\%_]/gu, '\\\\$&');
     clauses.push(alias + '.text_search ILIKE ' + bind('%' + escaped + '%') + " ESCAPE '\\\\'");
   }
   if (request.surah !== null) clauses.push(alias + '.surah_number = ' + bind(request.surah));
@@ -24,7 +28,6 @@ function filters(request, alias) {
 
 export function qulVerseSearchSql(request) {
   const f = filters(request, 's');
-  const countValues = [...f.values];
   const limit = f.bind(request.limit);
   const offset = f.bind(request.offset);
   const source = `FROM qke_qul_records s
@@ -38,13 +41,12 @@ export function qulVerseSearchSql(request) {
     countText: `SELECT COUNT(*)::int AS total ${source}`,
     text: `SELECT s.record_key AS source_record_key,s.surah_number,s.ayah_number,d.text_original
       ${source} ORDER BY s.surah_number,s.ayah_number LIMIT ${limit} OFFSET ${offset}`,
-    countValues, values: [...f.values, request.limit, request.offset]
+    countValues: [...f.values], values: [...f.values, request.limit, request.offset]
   };
 }
 
 export function qulWordSearchSql(request) {
-  const f = filters(request, 's');
-  const countValues = [...f.values];
+  const f = filters(request, 's', true);
   const limit = f.bind(request.limit);
   const offset = f.bind(request.offset);
   const source = `FROM qke_qul_records s
@@ -58,7 +60,7 @@ export function qulWordSearchSql(request) {
     countText: `SELECT COUNT(*)::int AS total ${source}`,
     text: `SELECT s.record_key AS source_record_key,s.surah_number,s.ayah_number,s.word_position,d.text_original,NULL::text AS word_occurrence_id
       ${source} ORDER BY s.surah_number,s.ayah_number,s.word_position LIMIT ${limit} OFFSET ${offset}`,
-    countValues, values: [...f.values, request.limit, request.offset]
+    countValues: [...f.values], values: [...f.values, request.limit, request.offset]
   };
 }
 
