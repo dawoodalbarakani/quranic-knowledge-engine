@@ -43,12 +43,14 @@ The seeder records each discovered dataset and SHA-256 checksum. It imports only
 
 ## Database layout
 
-Migration `015_qul_unified_datasets.sql` creates:
+Migrations `015_qul_unified_datasets.sql` and `016_qul_query_indexes.sql` create:
 
 - `qke_qul_datasets`: source identity, resource path, license, status, checksum and import metadata.
 - `qke_qul_records`: common indexed records with kind, edition, Quran coordinates, original/search text, parent key and lossless JSONB payload.
 
-This gives the application one PostgreSQL database while preserving each dataset's identity and payload. Records are not merged merely because they share a verse coordinate.
+This gives the application one PostgreSQL database while preserving each dataset's identity and payload. Records are not merged merely because they share a verse coordinate. Composite indexes cover verse and word lookups by dataset and Quran coordinates.
+
+The reader, verse search, word search, and API search service query these unified records directly. Uthmani Simple is the search projection; vocalized Uthmani remains the display projection. This keeps diacritic removal out of the source and display text.
 
 ## Run
 
@@ -56,6 +58,6 @@ This gives the application one PostgreSQL database while preserving each dataset
 npm run data:seed:qul
 ```
 
-Requires PostgreSQL `DATABASE_URL`, Node.js 22+, migration 015 applied, and `resources/qul-bundle.zip`. Import is transactional and idempotent for an unchanged source bundle.
+Requires PostgreSQL `DATABASE_URL`, Node.js 22+, migrations 015 and 016 applied, and `resources/qul-bundle.zip`. Import is transactional and idempotent for an unchanged source bundle.
 
 The source bundle remains as provenance. Legacy Quran data dumps are removed from the current Git tree; Git history is not rewritten. Existing production database rows are not deleted by this repository cleanup.

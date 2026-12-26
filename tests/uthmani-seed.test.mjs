@@ -11,6 +11,7 @@ test('legacy Quran dumps are absent and the QUL bundle is the retained source', 
   assert.equal(fs.existsSync(path.join(resources, 'uthmani.json')), false);
   assert.equal(fs.existsSync(path.join(resources, 'uthmani-manifest.json')), false);
   assert.equal(fs.existsSync(path.join(resources, 'uthmani-words')), false);
+  assert.equal(fs.existsSync(path.join(ROOT, 'scripts/seed-uthmani.mjs')), false);
   assert.equal(fs.existsSync(path.join(resources, 'qul-bundle.zip')), true);
 });
 
