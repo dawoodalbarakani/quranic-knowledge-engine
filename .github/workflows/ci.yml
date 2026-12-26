@@ -39,7 +39,7 @@ jobs:
       - name: Verify QUL PostgreSQL query paths
         env:
           DATABASE_URL: postgresql://qke:qke@localhost:5432/qke
-        run: node --test tests/qul-postgres.integration.test.mjs
+        run: node --test tests/qul-postgres.integration.test.mjs tests/pattern-hierarchy-postgres.integration.test.mjs
       - run: npm run typecheck
       - run: npm run lint
       - run: env -u NODE_ENV npm run build
