@@ -285,19 +285,12 @@ export function CollectionsWorkbench({
       {!hasImportedBatch && (
         <StatusAlert
           tone="info"
-          title={t('Quran text archive required', 'يلزم استيراد نص المصحف أولاً')}
+          title={t('Quran text seed required', 'يلزم تحميل بيانات المصحف الثابتة')}
         >
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <span>
-              {t(
-                'Upload verified Uthmani JSON archives in the import console before generating or creating pattern collections.',
-                'ارفع أرشيفات المصحف العثمانية الموثقة في صفحة الاستيراد قبل توليد أو إنشاء مجموعات الأنماط.'
-              )}
-            </span>
-            <Link href="/admin/imports" className="font-medium text-primary underline" prefetch={false}>
-              {t('Open import console', 'فتح صفحة الاستيراد')}
-            </Link>
-          </span>
+          {t(
+            'The immutable Uthmani dataset is seeded automatically during deployment. Pattern generation becomes available after the seed completes.',
+            'تُحمّل بيانات المصحف العثماني الثابتة تلقائياً عند النشر، وتتاح عملية توليد الأنماط بعد اكتمال التحميل.'
+          )}
         </StatusAlert>
       )}
 

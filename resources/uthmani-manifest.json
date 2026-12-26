@@ -1,0 +1,20 @@
+{
+  "datasetKey": "uthmani-supplied-v1",
+  "sourceDescription": "Uthmani verse and word JSON files supplied to the project",
+  "sourceIdentityStatus": "pending_review",
+  "licenseStatus": "unknown_pending_review",
+  "verseFile": "resources/uthmani.json",
+  "wordDirectory": "resources/uthmani-words",
+  "sourceChecksums": {
+    "versesSha256": "8d8b5e0d0dd6f8bbd3661f0baeba91618d3e4b9fa6ae8823c8b2486afe5a69b8",
+    "wordsSha256": "380c2080cb5c4639257ac4bbedb395c24fb85f04b8190532705714c830382239"
+  },
+  "expectedCounts": {
+    "verses": 6236,
+    "words": 83668,
+    "surahs": 114,
+    "numericOnlyWords": 6236,
+    "markerPrefixWords": 199
+  },
+  "surahMetadataFile": "resources/surah-metadata.json"
+}

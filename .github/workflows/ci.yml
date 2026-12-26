@@ -8,12 +8,31 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: qke
+          POSTGRES_PASSWORD: qke
+          POSTGRES_DB: qke
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qke -d qke"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      - name: Apply PostgreSQL migrations and seed the immutable Uthmani corpus
+        env:
+          DATABASE_DRIVER: postgres
+          DATABASE_URL: postgresql://qke:qke@localhost:5432/qke
+        run: node scripts/run-migrations.mjs && npm run data:seed:uthmani
       - run: npm run mcp:build
       - run: npm run build --workspace=@qke/database
       - run: node --test tests/*.test.mjs

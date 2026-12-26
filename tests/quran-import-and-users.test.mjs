@@ -3,7 +3,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import test from 'node:test';
 
-const IMPORTER_URL = new URL('../apps/web/src/lib/qke-quran-importer.ts', import.meta.url);
 const VALIDATION_URL = new URL('../apps/web/src/lib/qke-validation.ts', import.meta.url);
 const SURAHS_URL = new URL('../apps/web/src/lib/qke-surahs.ts', import.meta.url);
 
@@ -15,11 +14,7 @@ function sha256(text) {
   return crypto.createHash('sha256').update(text).digest('hex');
 }
 
-test('admin import, users, and reader route handlers enforce RBAC, SHA-256, and last-admin guards', () => {
-  const importsRoute = loadSource(new URL('../apps/web/src/app/v1/admin/imports/route.ts', import.meta.url));
-  assert.match(importsRoute, /qke\.quran\.import/);
-  assert.match(importsRoute, /MAX_UPLOAD_BYTES/);
-  assert.match(importsRoute, /importQuranDatasets/);
+test('admin users and reader route handlers enforce RBAC and last-admin guards', () => {
 
   const usersRoute = loadSource(new URL('../apps/web/src/app/v1/admin/users/route.ts', import.meta.url));
   assert.match(usersRoute, /qke\.users\.manage/);
@@ -31,13 +26,6 @@ test('admin import, users, and reader route handlers enforce RBAC, SHA-256, and 
   assert.match(userPatchRoute, /UPDATE qke_auth_sessions SET revoked_at/);
   assert.match(userPatchRoute, /cannot disable your own/);
 
-  const importerSrc = loadSource(IMPORTER_URL);
-  assert.match(importerSrc, /numericOnlyRecordsRemoved:\s*false/);
-  assert.match(importerSrc, /quranicMarkersRemoved:\s*false/);
-  assert.match(importerSrc, /textRewritten:\s*false/);
-  assert.match(importerSrc, /morphologyInferred:\s*false/);
-  assert.match(importerSrc, /checksum_mismatch/);
-
   const validationSrc = loadSource(VALIDATION_URL);
   assert.match(validationSrc, /isSha256Hex/);
 
@@ -46,7 +34,7 @@ test('admin import, users, and reader route handlers enforce RBAC, SHA-256, and 
   assert.match(surahsSrc, /number:\s*114,\s*nameAr:/);
 });
 
-test('live reader endpoints return 114 surahs and admin import/user endpoints reject unauthenticated requests', async () => {
+test('live reader endpoints return 114 surahs and admin user endpoints reject unauthenticated requests', async () => {
   const base = 'http://127.0.0.1:3000';
   let reachable = false;
   try {
@@ -72,21 +60,8 @@ test('live reader endpoints return 114 surahs and admin import/user endpoints re
   const badSurah = await fetch(`${base}/v1/quran/surahs/999`, { cache: 'no-store' });
   assert.equal(badSurah.status, 400);
 
-  const importGet = await fetch(`${base}/v1/admin/imports`, { cache: 'no-store' });
-  assert.equal(importGet.status, 401);
-
-  const importPost = await fetch(`${base}/v1/admin/imports`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ versesJson: '{}', wordsJson: '{}' })
-  });
-  assert.equal(importPost.status, 401);
-
   const usersGet = await fetch(`${base}/v1/admin/users`, { cache: 'no-store' });
   assert.equal(usersGet.status, 401);
-
-  const proxyImport = await fetch(`${base}/api/admin/imports`, { cache: 'no-store' });
-  assert.equal(proxyImport.status, 401);
 
   const proxyUsers = await fetch(`${base}/api/admin/users`, { cache: 'no-store' });
   assert.equal(proxyUsers.status, 401);

@@ -48,6 +48,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-qke}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-qke}
       REDIS_URL: redis://redis:6379
       MIGRATE_ON_BOOT: "true"
+      SEED_UTHMANI_ON_BOOT: "true"
       APP_URL: ${APP_URL:-}
       QKE_MCP_PUBLIC_URL: ${QKE_MCP_PUBLIC_URL:-${APP_URL:-}}
       QKE_MCP_TOKEN_PEPPER: ${QKE_MCP_TOKEN_PEPPER:?QKE_MCP_TOKEN_PEPPER is required}

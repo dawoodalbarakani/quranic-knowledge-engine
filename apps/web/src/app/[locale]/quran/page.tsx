@@ -126,7 +126,6 @@ export default async function QuranPage({
   }
 
   const initialSurah = surahs[initialMeta.number - 1] ?? surahs[0]!;
-  const canImport = Boolean(currentUser?.permissions.includes('qke.quran.import'));
 
   return (
     <QuranReader
@@ -137,7 +136,6 @@ export default async function QuranPage({
       initialAyah={initialAyah}
       initialVerses={initialVerses}
       isAuthenticated={Boolean(currentUser)}
-      canImport={canImport}
       initialBookmarks={initialBookmarks}
     />
   );
