@@ -16,7 +16,7 @@ import {
   Search,
   Trash2,
   Type,
-  Upload
+
 } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { Badge } from '@/components/ui/badge';
@@ -94,7 +94,7 @@ export function QuranReader({
   initialAyah = null,
   initialVerses,
   isAuthenticated = false,
-  canImport = false,
+
   initialBookmarks = []
 }: {
   locale: string;
@@ -104,7 +104,7 @@ export function QuranReader({
   initialAyah?: number | null;
   initialVerses: ReaderVerse[];
   isAuthenticated?: boolean;
-  canImport?: boolean;
+
   initialBookmarks?: ReaderBookmark[];
 }) {
   const ar = locale === 'ar';
@@ -503,28 +503,17 @@ export function QuranReader({
               icon={<BookOpenText className="size-5 text-muted-foreground" />}
               title={
                 totalIndexed === 0
-                  ? t('No Quran archive imported yet', 'لم يُستورد أرشيف المصحف بعد')
-                  : t('This surah is not in the current import batch', 'هذه السورة غير مضمنة في دفعة الاستيراد الحالية')
+                  ? t('Quran text seed is not available yet', 'بيانات المصحف الثابتة غير متاحة بعد')
+                  : t('This surah is not available in the seeded corpus', 'هذه السورة غير متاحة ضمن بيانات المصحف المثبتة')
               }
               description={t(
-                'Once verified Uthmani verses and words JSON archives are imported, full reading and word inspection appear here.',
-                'بعد استيراد ملفي الآيات والكلمات العثمانيين الموثقين، سيظهر التصفح الكامل وتحليل الكلمات هنا.'
+                'The repository-managed Uthmani dataset is seeded into the database during deployment.',
+                'تُحمّل بيانات المصحف العثماني الثابتة إلى قاعدة البيانات تلقائياً عند النشر.'
               )}
               actions={
-                <>
-                  {canImport && (
-                    <Button asChild>
-                      <Link href="/admin/imports" prefetch={false}>
-                        <Upload className="size-4" />
-                        {t('Open import console', 'فتح صفحة الاستيراد')}
-                        <Arrow className="size-4" />
-                      </Link>
-                    </Button>
-                  )}
-                  <Button variant={canImport ? 'outline' : 'default'} asChild>
-                    <Link href="/search">{t('Search index', 'البحث القرآني')}</Link>
-                  </Button>
-                </>
+                <Button asChild>
+                  <Link href="/search">{t('Search index', 'البحث القرآني')}</Link>
+                </Button>
               }
             />
           ) : viewMode === 'continuous' ? (
