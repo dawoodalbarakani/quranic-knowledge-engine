@@ -15,7 +15,7 @@ import {
   Search,
   Shapes,
   Sun,
-  Upload,
+
   Users
 } from 'lucide-react';
 import { useLocale } from 'next-intl';
@@ -91,11 +91,6 @@ export function CommandMenu({
       href: '/admin/morphology/licenses',
       label: ar ? 'تراخيص المصادر' : 'Source licenses',
       icon: Scale
-    },
-    perms.has('qke.quran.import') && {
-      href: '/admin/imports',
-      label: ar ? 'استيراد المصحف' : 'Quran imports',
-      icon: Upload
     },
     (perms.has('qke.mcp.manage') || perms.has('qke.users.manage')) && {
       href: '/admin/mcp',
