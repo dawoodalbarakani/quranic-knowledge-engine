@@ -1,5 +1,19 @@
-# QKE Web
+# Midad Web Application (`apps/web`)
 
-Next.js App Router + TypeScript + next-intl + shadcn/ui (Tailwind CSS v4, Radix UI, Lucide). Locale-prefixed routes are `/ar/*` and `/en/*`; direction is set on the document root (`rtl` for Arabic and `ltr` for English). The UI uses semantic CSS variables, logical layout properties, keyboard-visible focus, and responsive layouts.
+Next.js 16 App Router + TypeScript + next-intl + shadcn/ui + Tailwind CSS v4, built with Microsoft Fluent 2 mobile-first design principles.
 
-Set `NEXT_PUBLIC_QKE_API_URL` for browser-side search and `QKE_API_INTERNAL_URL` for server-side data fetching. No other UI component library is used.
+## Core Features
+- **Bilingual Interface**: Arabic (`/ar`) and English (`/en`) routes with automatic RTL/LTR root document direction.
+- **Fluent 2 Mobile-First UI**: Touch-friendly hit targets (`44px+`), single-elevation cards, acrylic frosted headers, and smooth responsive layout adaptation.
+- **Admin & Governance Workbenches**:
+  - MCP Server Workbench & Interactive Terminal Test Sandbox (`/admin/mcp`)
+  - Database Management Console (`/admin/database`)
+  - Morphology Review Queue & Source License Management (`/review/morphology`, `/admin/morphology/licenses`)
+  - Quran Imports & User Role Management (`/admin/imports`, `/admin/users`)
+- **OAuth 2.1 Authorization & Consent**: Interactive consent page with scope selector and DCR security warnings (`/oauth/consent`).
+
+## Development & Build
+```bash
+npm run dev
+npm run build
+```

@@ -976,14 +976,27 @@ export function McpWorkbench({
                 ? `حزمة إضافة OpenAI / Codex متكاملة مع ملف البيان وإعدادات MCP و${formatNumber(data.pluginBundle.skills.length)} مهارات SKILL.md.`
                 : `Complete OpenAI / Codex plugin bundle with manifest, mcp.json, and ${data.pluginBundle.skills.length} SKILL.md guides.`}
             </p>
-            <Button
-              size="sm"
-              className="gap-1.5"
-              onClick={() => downloadJsonFile('midad-openai-plugin-bundle.json', data.pluginBundle)}
-            >
-              <Download className="size-3.5" />
-              <span>{ar ? 'تنزيل الحزمة كاملة' : 'Download full bundle'}</span>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5"
+                onClick={() => downloadJsonFile('midad-openai-plugin-bundle.json', data.pluginBundle)}
+              >
+                <Download className="size-3.5" />
+                <span>{ar ? 'تنزيل JSON كامل' : 'Download JSON bundle'}</span>
+              </Button>
+              <Button
+                size="sm"
+                className="gap-1.5"
+                onClick={() => {
+                  window.location.href = '/api/admin/mcp/bundle';
+                }}
+              >
+                <Download className="size-3.5" />
+                <span>{ar ? 'تنزيل كأرشيف ZIP' : 'Download ZIP archive'}</span>
+              </Button>
+            </div>
           </div>
           <div className="grid min-w-0 gap-4 md:grid-cols-2">
             <Card className="min-w-0">
