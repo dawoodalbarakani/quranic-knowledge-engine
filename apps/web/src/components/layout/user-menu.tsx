@@ -8,7 +8,6 @@ import {
   Plug,
   Scale,
   Shapes,
-
   Users
 } from 'lucide-react';
 import { useLocale } from 'next-intl';
