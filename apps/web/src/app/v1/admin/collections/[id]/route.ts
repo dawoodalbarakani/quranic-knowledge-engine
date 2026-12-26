@@ -37,6 +37,13 @@ export async function PATCH(
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
 
+  if (body.reviewStatus !== undefined) {
+    return NextResponse.json(
+      { error: 'Use the /decision endpoint with a review rationale to change collection status.' },
+      { status: 400 }
+    );
+  }
+
   const sets: string[] = [];
   const params: unknown[] = [];
 
