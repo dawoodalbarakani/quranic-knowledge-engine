@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import {
+  analyzeOAuthConsentRequest,
   createAuthorizationCode,
   normalizeScopes,
   permissionsToScopes,
@@ -13,6 +14,7 @@ import {
 import { getCurrentUser } from '@/lib/qke-current-user';
 import { getDb } from '@/lib/qke-db';
 import { isSecureCookieContext } from '@/lib/qke-session-cookie';
+import { buildConsentBindingCookie, CONSENT_BINDING_COOKIE, digestOAuthConsentRequest } from '@/lib/oauth-consent-binding';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -71,7 +73,7 @@ export async function GET(request: Request) {
       { status: 400 }
     );
   }
-  if (codeChallengeMethod !== 'S256' || codeChallenge.length < 43) {
+  if (codeChallengeMethod !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {
     return NextResponse.json(
       { error: 'invalid_request', error_description: 'PKCE S256 code_challenge is required.' },
       { status: 400 }
@@ -105,6 +107,16 @@ export async function GET(request: Request) {
   const response = NextResponse.redirect(consentUrl, { status: 302 });
   response.headers.set('Cache-Control', 'no-store');
   response.headers.append('Set-Cookie', buildCsrfCookie(csrfToken, request));
+  response.headers.append('Set-Cookie', buildConsentBindingCookie(digestOAuthConsentRequest({
+    response_type: responseType,
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    state: url.searchParams.get('state') ?? '',
+    resource: url.searchParams.get('resource') ?? '',
+    code_challenge: codeChallenge,
+    code_challenge_method: codeChallengeMethod,
+    scope: url.searchParams.get('scope') ?? ''
+  }), request));
   return response;
 }
 
@@ -114,6 +126,20 @@ export async function POST(request: Request) {
   const csrfCookie = (await cookies()).get(CONSENT_CSRF_COOKIE)?.value ?? '';
   if (!csrfField || !csrfCookie || !timingSafeEqualStr(csrfField, decodeURIComponent(csrfCookie))) {
     return NextResponse.json({ error: 'invalid_csrf_token' }, { status: 403 });
+  }
+  const bindingCookie = (await cookies()).get(CONSENT_BINDING_COOKIE)?.value ?? '';
+  const binding = digestOAuthConsentRequest({
+    response_type: String(form.get('response_type') ?? ''),
+    client_id: String(form.get('client_id') ?? ''),
+    redirect_uri: String(form.get('redirect_uri') ?? ''),
+    state: String(form.get('state') ?? ''),
+    resource: String(form.get('resource') ?? ''),
+    code_challenge: String(form.get('code_challenge') ?? ''),
+    code_challenge_method: String(form.get('code_challenge_method') ?? ''),
+    scope: String(form.get('scope') ?? '')
+  });
+  if (!bindingCookie || !timingSafeEqualStr(bindingCookie, binding)) {
+    return NextResponse.json({ error: 'invalid_consent_request' }, { status: 403 });
   }
 
   const user = await getCurrentUser();
@@ -127,6 +153,10 @@ export async function POST(request: Request) {
   const state = String(form.get('state') ?? '');
   const resource = String(form.get('resource') ?? '');
   const codeChallenge = String(form.get('code_challenge') ?? '');
+  const codeChallengeMethod = String(form.get('code_challenge_method') ?? '');
+  if (codeChallengeMethod !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {
+    return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
+  }
 
   const db = getDb() as unknown as McpDb;
   const client = await resolveOrFetchClient(db, clientId);
@@ -150,11 +180,15 @@ export async function POST(request: Request) {
       { status: 302 }
     );
     denyRes.headers.append('Set-Cookie', buildCsrfCookie('', request, 0));
+    denyRes.headers.append('Set-Cookie', buildConsentBindingCookie('', request, 0));
     return denyRes;
   }
 
   const userScopes = new Set(permissionsToScopes(user.permissions));
   const clientScopes = new Set(client.allowed_scopes);
+  const requestedScopeString = String(form.get('scope') ?? '');
+  const consentAnalysis = analyzeOAuthConsentRequest({ client, userPermissions: user.permissions, requestedScopeString, redirectUri });
+  const requestedAllowedScopes = new Set(consentAnalysis.availableScopes.map((scope) => scope.scope));
 
   const selectionSubmitted = String(form.get('scope_selection_submitted') ?? '') === '1';
   const submittedScopes = form.getAll('scopes').map((v) => String(v).trim()).filter(Boolean);
@@ -165,7 +199,7 @@ export async function POST(request: Request) {
       : String(form.get('scope') ?? '');
 
   const normalized = normalizeScopes(scopeInput, []);
-  const finalScopes = normalized.filter((s) => userScopes.has(s) && clientScopes.has(s));
+  const finalScopes = normalized.filter((s) => userScopes.has(s) && clientScopes.has(s) && requestedAllowedScopes.has(s));
 
   if (finalScopes.length === 0) {
     await recordAuditLog(db, {
@@ -183,6 +217,7 @@ export async function POST(request: Request) {
       { status: 302 }
     );
     noScopeRes.headers.append('Set-Cookie', buildCsrfCookie('', request, 0));
+    noScopeRes.headers.append('Set-Cookie', buildConsentBindingCookie('', request, 0));
     return noScopeRes;
   }
 
@@ -212,5 +247,6 @@ export async function POST(request: Request) {
     { status: 302 }
   );
   okRes.headers.append('Set-Cookie', buildCsrfCookie('', request, 0));
+  okRes.headers.append('Set-Cookie', buildConsentBindingCookie('', request, 0));
   return okRes;
 }

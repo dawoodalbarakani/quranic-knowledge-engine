@@ -6,8 +6,10 @@ import test from 'node:test';
 import {
   IMMUTABLE_SYSTEM_TABLES,
   createApiKey,
+  createDatabaseRow,
   createStandaloneDb,
   deleteDatabaseRow,
+  deleteDatabaseRecord,
   exportDatabaseSnapshot,
   getDatabaseOverview,
   handleJsonRpcMessage,
@@ -17,6 +19,8 @@ import {
   permissionsToScopes,
   runDatabaseMaintenance,
   runSafeDatabaseQuery,
+  renderOAuthConsentHtml,
+  updateDatabaseRow,
   validateDatabaseSqlQuery
 } from '../apps/mcp/dist/index.js';
 
@@ -38,6 +42,8 @@ function createTempDbFixture() {
     CREATE TABLE quran_surahs (surah_number INTEGER PRIMARY KEY, name_ar TEXT NOT NULL, name_en TEXT, verse_count INTEGER NOT NULL);
     CREATE TABLE quran_verses (id TEXT PRIMARY KEY, surah_number INTEGER NOT NULL REFERENCES quran_surahs(surah_number), ayah_number INTEGER NOT NULL, text_original TEXT NOT NULL);
     CREATE INDEX idx_verses_surah_ayah ON quran_verses(surah_number, ayah_number);
+    CREATE TABLE sources (id TEXT PRIMARY KEY, name TEXT NOT NULL, amount INTEGER, token_sha256 TEXT, generated_label TEXT GENERATED ALWAYS AS (name || '-generated') VIRTUAL);
+    CREATE TABLE claim_sources (left_id TEXT NOT NULL, right_id TEXT NOT NULL, note TEXT, PRIMARY KEY(left_id, right_id));
   `);
   raw.prepare('INSERT INTO qke_roles VALUES (?, ?, ?)').run('r-admin', 'qke_administrator', 'Admin');
   for (const [id, key] of [
@@ -79,7 +85,7 @@ test('SQL validator enforces read-only rules, blocks multi-statements, DDL, and 
 
   // Write mode requires explicit WHERE on UPDATE/DELETE and blocks DDL & immutable tables
   assert.equal(validateDatabaseSqlQuery('DELETE FROM quran_verses', 'write').ok, false);
-  assert.equal(validateDatabaseSqlQuery("DELETE FROM quran_verses WHERE id = 'v-1-1'", 'write').ok, true);
+  assert.equal(validateDatabaseSqlQuery("DELETE FROM quran_verses WHERE id = 'v-1-1'", 'write').ok, false);
   assert.equal(validateDatabaseSqlQuery('DROP TABLE quran_verses', 'write').ok, false);
   for (const immutable of IMMUTABLE_SYSTEM_TABLES) {
     assert.equal(
@@ -137,6 +143,33 @@ test('Database overview, schema/FK/index inspection, secret redaction, and snaps
   assert.equal(dumpedKeys[0]?.key_sha256, '••• [redacted]');
 });
 
+test('OAuth consent HTML presents explicit scope choices and security warnings safely', () => {
+  const html = renderOAuthConsentHtml({
+    locale: 'ar',
+    clientName: '<untrusted-client>',
+    clientId: 'client-123',
+    registrationSource: 'dcr',
+    redirectHost: 'localhost:4321',
+    userEmail: 'admin@example.com',
+    scopes: ['quran:read', 'db:admin'],
+    warnings: [{
+      code: 'elevated_scopes', severity: 'high',
+      titleEn: 'Privileged scopes', titleAr: 'صلاحيات مرتفعة',
+      descriptionEn: 'Administrative write access.', descriptionAr: 'صلاحيات إدارية للكتابة.'
+    }],
+    csrfToken: 'csrf-value',
+    hiddenFields: { response_type: 'code', client_id: 'client-123', scope: 'quran:read db:admin', redirect_uri: 'http://localhost:4321/callback' }
+  });
+  assert.match(html, /name="scopes" value="quran:read" checked/);
+  assert.match(html, /name="scopes" value="db:admin" checked/);
+  assert.match(html, /scope_selection_submitted/);
+  assert.match(html, /صلاحيات مرتفعة/);
+  assert.match(html, /&lt;untrusted-client&gt;/);
+  assert.doesNotMatch(html, /<script/i);
+  assert.match(html, /name="scope" value="quran:read db:admin"/);
+  assert.match(html, /name="response_type" value="code"/);
+});
+
 test('Safe row deletion blocks immutable tables and maintenance runs cleanly', async (t) => {
   const { db, dir } = createTempDbFixture();
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -151,9 +184,9 @@ test('Safe row deletion blocks immutable tables and maintenance runs cleanly', a
     /immutable/i
   );
 
-  await db.query("INSERT INTO quran_verses VALUES ('v-temp', 1, 2, 'الْحَمْدُ لِلَّهِ')");
+  await db.query("INSERT INTO sources (id,name,amount) VALUES ('v-temp','temporary',1)");
   const del = await deleteDatabaseRow(db, {
-    table: 'quran_verses',
+    table: 'sources',
     primaryKeyColumn: 'id',
     primaryKeyValue: 'v-temp'
   });
@@ -163,6 +196,42 @@ test('Safe row deletion blocks immutable tables and maintenance runs cleanly', a
   assert.equal(ic.ok, true);
   const an = await runDatabaseMaintenance(db, 'analyze');
   assert.equal(an.ok, true);
+});
+
+test('Schema-driven CRUD validates columns, redacts secrets, and supports composite primary keys', async (t) => {
+  const { db, dir } = createTempDbFixture();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const created = await createDatabaseRow(db, { table: 'sources', values: { id: 'rec-1', name: 'first', amount: 7 } });
+  assert.equal(created.row.id, 'rec-1');
+  assert.equal(created.row.generated_label, 'first-generated');
+
+  await assert.rejects(
+    () => createDatabaseRow(db, { table: 'sources', values: { id: 'rec-2', name: 'bad', token_sha256: 'secret' } }),
+    /protected|writable/i
+  );
+  await assert.rejects(
+    () => createDatabaseRow(db, { table: 'sources', values: { id: 'rec-2', name: 'bad', generated_label: 'forged' } }),
+    /protected|writable/i
+  );
+
+  const updated = await updateDatabaseRow(db, { table: 'sources', primaryKey: { id: 'rec-1' }, values: { name: 'updated', amount: 9 } });
+  assert.equal(updated.row.name, 'updated');
+  assert.equal(updated.row.generated_label, 'updated-generated');
+  await assert.rejects(
+    () => updateDatabaseRow(db, { table: 'sources', primaryKey: { id: 'rec-1' }, values: { token_sha256: 'nope' } }),
+    /protected|writable/i
+  );
+
+  await db.query("INSERT INTO claim_sources(left_id,right_id,note) VALUES ('a','b','link')");
+  const composite = await updateDatabaseRow(db, { table: 'claim_sources', primaryKey: { left_id: 'a', right_id: 'b' }, values: { note: 'changed' } });
+  assert.equal(composite.row.note, 'changed');
+  const deleted = await deleteDatabaseRecord(db, { table: 'claim_sources', primaryKey: { left_id: 'a', right_id: 'b' } });
+  assert.equal(deleted.deletedCount, 1);
+  await assert.rejects(
+    () => deleteDatabaseRecord(db, { table: 'quran_verses', primaryKey: { id: 'v-1-1' } }),
+    /immutable/i
+  );
 });
 
 test('MCP database tools enforce db:read / db:admin scopes and two-step confirmation', async (t) => {
@@ -223,6 +292,41 @@ test('MCP database tools enforce db:read / db:admin scopes and two-step confirma
 
   // db:admin gets two-step confirmation challenge then executes with token
   const adminPrincipal = { ...readOnlyPrincipal, scopes: ['db:read', 'db:admin'] };
+  const createPreview = await handleJsonRpcMessage(db, adminPrincipal, {
+    jsonrpc: '2.0', id: 5, method: 'tools/call',
+    params: { name: 'db_create_row', arguments: { table: 'sources', values: { id: 'mcp-row-1', name: 'MCP created', amount: 3 } } }
+  }, 'https://midad.example');
+  const createToken = createPreview.response?.result?.structuredContent?.confirmationToken;
+  assert.ok(createToken);
+  const createResult = await handleJsonRpcMessage(db, adminPrincipal, {
+    jsonrpc: '2.0', id: 6, method: 'tools/call',
+    params: { name: 'db_create_row', arguments: { table: 'sources', values: { id: 'mcp-row-1', name: 'MCP created', amount: 3 }, confirmationToken: createToken } }
+  }, 'https://midad.example');
+  assert.equal(createResult.response?.result?.structuredContent?.created?.row?.id, 'mcp-row-1');
+
+  const updatePreview = await handleJsonRpcMessage(db, adminPrincipal, {
+    jsonrpc: '2.0', id: 7, method: 'tools/call',
+    params: { name: 'db_update_row', arguments: { table: 'sources', primaryKey: { id: 'mcp-row-1' }, values: { name: 'MCP updated' } } }
+  }, 'https://midad.example');
+  const updateToken = updatePreview.response?.result?.structuredContent?.confirmationToken;
+  assert.ok(updateToken);
+  const updateResult = await handleJsonRpcMessage(db, adminPrincipal, {
+    jsonrpc: '2.0', id: 8, method: 'tools/call',
+    params: { name: 'db_update_row', arguments: { table: 'sources', primaryKey: { id: 'mcp-row-1' }, values: { name: 'MCP updated' }, confirmationToken: updateToken } }
+  }, 'https://midad.example');
+  assert.equal(updateResult.response?.result?.structuredContent?.updated?.row?.name, 'MCP updated');
+
+  const deletePreview = await handleJsonRpcMessage(db, adminPrincipal, {
+    jsonrpc: '2.0', id: 9, method: 'tools/call',
+    params: { name: 'db_delete_record', arguments: { table: 'sources', primaryKey: { id: 'mcp-row-1' } } }
+  }, 'https://midad.example');
+  const deleteToken = deletePreview.response?.result?.structuredContent?.confirmationToken;
+  assert.ok(deleteToken);
+  const deleteResult = await handleJsonRpcMessage(db, adminPrincipal, {
+    jsonrpc: '2.0', id: 10, method: 'tools/call',
+    params: { name: 'db_delete_record', arguments: { table: 'sources', primaryKey: { id: 'mcp-row-1' }, confirmationToken: deleteToken } }
+  }, 'https://midad.example');
+  assert.equal(deleteResult.response?.result?.structuredContent?.deleted?.deletedCount, 1);
   const dryMaint = await handleJsonRpcMessage(
     db,
     adminPrincipal,

@@ -1,10 +1,13 @@
 import {
+  createDatabaseRow,
   deleteDatabaseRow,
+  deleteDatabaseRecord,
   getDatabaseOverview,
   inspectDatabaseTable,
   listDatabaseTables,
   runDatabaseMaintenance,
   runSafeDatabaseQuery,
+  updateDatabaseRow,
   validateDatabaseSqlQuery,
   type DbMaintenanceOp
 } from './database-ops.js';
@@ -187,6 +190,186 @@ export const DATABASE_ADMIN_TOOLS: McpToolDefinition[] = [
         text: `Executed ${result.statementKind}: ${result.rowCount} row(s) affected in ${result.durationMs}ms.`,
         data: { result }
       };
+    }
+  },
+  {
+    name: 'db_create_row',
+    title: 'Create Database Record',
+    titleAr: 'إنشاء سجل في قاعدة البيانات',
+    description: 'Create one record in a mutable application table. Table and field names are validated against the live schema; secret and immutable system tables are protected. Requires two-step confirmation.',
+    domain: 'database',
+    requiredScope: 'db:admin',
+    defaultRequiresConfirmation: true,
+    destructive: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        table: { type: 'string' },
+        values: { type: 'object', additionalProperties: true }
+      },
+      required: ['table', 'values']
+    },
+    buildPreview: async (args) => ({
+      summary: `Create one record in table "${strArg(args, 'table')}".`,
+      after: { table: strArg(args, 'table'), fieldNames: Object.keys(args.values && typeof args.values === 'object' && !Array.isArray(args.values) ? args.values : {}) },
+      warnings: ['The database validates required fields and foreign-key constraints.']
+    }),
+    execute: async (args, ctx) => {
+      const result = await createDatabaseRow(ctx.db, {
+        table: strArg(args, 'table'),
+        values: (args.values && typeof args.values === 'object' && !Array.isArray(args.values) ? args.values : {}) as Record<string, unknown>
+      });
+      return { text: `Created one record in "${result.table}".`, data: { created: result } };
+    }
+  },
+  {
+    name: 'db_update_row',
+    title: 'Update Database Record',
+    titleAr: 'تحديث سجل في قاعدة البيانات',
+    description: 'Update one record by its complete primary key in a mutable application table. Secret, primary-key, and immutable system fields are protected. Requires two-step confirmation.',
+    domain: 'database',
+    requiredScope: 'db:admin',
+    defaultRequiresConfirmation: true,
+    destructive: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        table: { type: 'string' },
+        primaryKey: { type: 'object', additionalProperties: true },
+        values: { type: 'object', additionalProperties: true }
+      },
+      required: ['table', 'primaryKey', 'values']
+    },
+    buildPreview: async (args) => ({
+      summary: `Update one record in "${strArg(args, 'table')}" using its primary key.`,
+      before: { primaryKey: args.primaryKey },
+      after: { table: strArg(args, 'table'), fieldNames: Object.keys(args.values && typeof args.values === 'object' && !Array.isArray(args.values) ? args.values : {}) },
+      warnings: ['Only non-primary-key, non-secret fields can be changed.']
+    }),
+    execute: async (args, ctx) => {
+      const result = await updateDatabaseRow(ctx.db, {
+        table: strArg(args, 'table'),
+        primaryKey: (args.primaryKey && typeof args.primaryKey === 'object' && !Array.isArray(args.primaryKey) ? args.primaryKey : {}) as Record<string, unknown>,
+        values: (args.values && typeof args.values === 'object' && !Array.isArray(args.values) ? args.values : {}) as Record<string, unknown>
+      });
+      return { text: `Updated one record in "${result.table}".`, data: { updated: result } };
+    }
+  },
+  {
+    name: 'db_delete_record',
+    title: 'Delete Database Record',
+    titleAr: 'حذف سجل من قاعدة البيانات',
+    description: 'Delete one record by its complete primary key from a mutable application table. Immutable system, Quran seed, audit, and credential tables are protected. Requires two-step confirmation.',
+    domain: 'database',
+    requiredScope: 'db:admin',
+    defaultRequiresConfirmation: true,
+    destructive: true,
+    inputSchema: {
+      type: 'object',
+      properties: { table: { type: 'string' }, primaryKey: { type: 'object', additionalProperties: true } },
+      required: ['table', 'primaryKey']
+    },
+    buildPreview: async (args) => ({
+      summary: `Permanently delete one record from "${strArg(args, 'table')}".`,
+      before: { primaryKey: args.primaryKey },
+      warnings: ['Deletion is permanent and may be rejected by foreign-key constraints.']
+    }),
+    execute: async (args, ctx) => {
+      const result = await deleteDatabaseRecord(ctx.db, {
+        table: strArg(args, 'table'),
+        primaryKey: (args.primaryKey && typeof args.primaryKey === 'object' && !Array.isArray(args.primaryKey) ? args.primaryKey : {}) as Record<string, unknown>
+      });
+      return { text: `Deleted ${result.deletedCount} record from "${result.table}".`, data: { deleted: result } };
+    }
+  },
+  {
+    name: 'db_create_row',
+    title: 'Create Database Record',
+    titleAr: 'إنشاء سجل في قاعدة البيانات',
+    description: 'Create one record in a mutable application table. Table and field names are validated against the live schema; secret and immutable system tables are protected. Requires two-step confirmation.',
+    domain: 'database',
+    requiredScope: 'db:admin',
+    defaultRequiresConfirmation: true,
+    destructive: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        table: { type: 'string' },
+        values: { type: 'object', additionalProperties: true }
+      },
+      required: ['table', 'values']
+    },
+    buildPreview: async (args) => ({
+      summary: `Create one record in table "${strArg(args, 'table')}".`,
+      after: { table: strArg(args, 'table'), fieldNames: Object.keys(args.values && typeof args.values === 'object' && !Array.isArray(args.values) ? args.values : {}) },
+      warnings: ['The database validates required fields and foreign-key constraints.']
+    }),
+    execute: async (args, ctx) => {
+      const result = await createDatabaseRow(ctx.db, {
+        table: strArg(args, 'table'),
+        values: (args.values && typeof args.values === 'object' && !Array.isArray(args.values) ? args.values : {}) as Record<string, unknown>
+      });
+      return { text: `Created one record in "${result.table}".`, data: { created: result } };
+    }
+  },
+  {
+    name: 'db_update_row',
+    title: 'Update Database Record',
+    titleAr: 'تحديث سجل في قاعدة البيانات',
+    description: 'Update one record by its complete primary key in a mutable application table. Secret, primary-key, and immutable system fields are protected. Requires two-step confirmation.',
+    domain: 'database',
+    requiredScope: 'db:admin',
+    defaultRequiresConfirmation: true,
+    destructive: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        table: { type: 'string' },
+        primaryKey: { type: 'object', additionalProperties: true },
+        values: { type: 'object', additionalProperties: true }
+      },
+      required: ['table', 'primaryKey', 'values']
+    },
+    buildPreview: async (args) => ({
+      summary: `Update one record in "${strArg(args, 'table')}" using its primary key.`,
+      before: { primaryKey: args.primaryKey },
+      after: { table: strArg(args, 'table'), fieldNames: Object.keys(args.values && typeof args.values === 'object' && !Array.isArray(args.values) ? args.values : {}) },
+      warnings: ['Only non-primary-key, non-secret fields can be changed.']
+    }),
+    execute: async (args, ctx) => {
+      const result = await updateDatabaseRow(ctx.db, {
+        table: strArg(args, 'table'),
+        primaryKey: (args.primaryKey && typeof args.primaryKey === 'object' && !Array.isArray(args.primaryKey) ? args.primaryKey : {}) as Record<string, unknown>,
+        values: (args.values && typeof args.values === 'object' && !Array.isArray(args.values) ? args.values : {}) as Record<string, unknown>
+      });
+      return { text: `Updated one record in "${result.table}".`, data: { updated: result } };
+    }
+  },
+  {
+    name: 'db_delete_record',
+    title: 'Delete Database Record',
+    titleAr: 'حذف سجل من قاعدة البيانات',
+    description: 'Delete one record by its complete primary key from a mutable application table. Immutable system, Quran seed, audit, and credential tables are protected. Requires two-step confirmation.',
+    domain: 'database',
+    requiredScope: 'db:admin',
+    defaultRequiresConfirmation: true,
+    destructive: true,
+    inputSchema: {
+      type: 'object',
+      properties: { table: { type: 'string' }, primaryKey: { type: 'object', additionalProperties: true } },
+      required: ['table', 'primaryKey']
+    },
+    buildPreview: async (args) => ({
+      summary: `Permanently delete one record from "${strArg(args, 'table')}".`,
+      before: { primaryKey: args.primaryKey },
+      warnings: ['Deletion is permanent and may be rejected by foreign-key constraints.']
+    }),
+    execute: async (args, ctx) => {
+      const result = await deleteDatabaseRecord(ctx.db, {
+        table: strArg(args, 'table'),
+        primaryKey: (args.primaryKey && typeof args.primaryKey === 'object' && !Array.isArray(args.primaryKey) ? args.primaryKey : {}) as Record<string, unknown>
+      });
+      return { text: `Deleted ${result.deletedCount} record from "${result.table}".`, data: { deleted: result } };
     }
   },
   {
