@@ -203,7 +203,7 @@ export async function seedUthmani({ databaseUrl = process.env.DATABASE_URL } = {
         }
       }
 
-      const editionInsert = await client.query(
+      await client.query(
         `INSERT INTO quran_text_editions (source_id, edition_key, script_type, reading_name, is_primary_display)
          VALUES ($1,$2,'uthmani',NULL,false)
          ON CONFLICT (source_id, edition_key) DO NOTHING`,
@@ -215,7 +215,6 @@ export async function seedUthmani({ databaseUrl = process.env.DATABASE_URL } = {
       );
       if (!edition.rowCount) throw new Error('Could not create the Uthmani text edition.');
       editionId = edition.rows[0].id;
-      void editionInsert;
 
       const batch = await client.query(
         `INSERT INTO import_batches (source_id, source_filename, source_sha256, importer_version, status, report)
