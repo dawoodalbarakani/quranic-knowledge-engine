@@ -128,6 +128,7 @@ export function PatternHierarchyReview({ locale, collections }: { locale: string
             <Button type="button" size="sm" variant="outline" onClick={() => setExpanded(x => !x)}>{expanded ? t('Collapse all','طي الكل') : t('Expand all','توسيع الكل')}</Button>
             <Button type="button" size="sm" variant="outline" disabled={!selected.length || busy} onClick={() => void decide(selected,'under_review')}>{t('Send to review','إحالة للمراجعة')} ({selected.length})</Button>
             <Button type="button" size="sm" disabled={!selected.length || busy} onClick={() => void decide(selected,'approved')}>{t('Approve selected','اعتماد المحدد')}</Button>
+            <Button type="button" size="sm" variant="outline" disabled={!selected.length || busy} onClick={() => void decide(selected,'published')}>{t('Publish selected','نشر المحدد')}</Button>
             <Button type="button" size="sm" variant="destructive" disabled={!selected.length || busy} onClick={() => void decide(selected,'rejected')}>{t('Reject selected','رفض المحدد')}</Button>
           </div>
         </CardHeader>
