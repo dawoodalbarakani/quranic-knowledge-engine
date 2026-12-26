@@ -130,6 +130,15 @@ export async function DELETE(
 
   try {
     const db = getDb();
+    const history = await db.query(
+      'SELECT id FROM qke_pattern_collection_review_events WHERE collection_id=$1 LIMIT 1', [id]
+    );
+    if (history.rowCount > 0) {
+      return NextResponse.json(
+        { error: 'This collection has an immutable review history. Retire it instead of deleting it.' },
+        { status: 409 }
+      );
+    }
     const children = await db.query(
       'SELECT id FROM qke_pattern_collections WHERE parent_collection_id=$1 LIMIT 1', [id]
     );
