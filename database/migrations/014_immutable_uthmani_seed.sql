@@ -25,6 +25,13 @@ BEGIN
 END;
 $$;
 
+CREATE TRIGGER qke_immutable_uthmani_manifest
+  BEFORE UPDATE OR DELETE ON qke_uthmani_seed_manifest
+  FOR EACH ROW EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
+CREATE TRIGGER qke_immutable_uthmani_manifest_truncate
+  BEFORE TRUNCATE ON qke_uthmani_seed_manifest
+  FOR EACH STATEMENT EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
+
 CREATE TRIGGER qke_immutable_uthmani_verses
   BEFORE UPDATE OR DELETE ON qke_staging_verse_records
   FOR EACH ROW EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
