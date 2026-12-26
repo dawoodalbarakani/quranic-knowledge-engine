@@ -48,14 +48,21 @@ export default async function AdminCollectionsPage({
     const db = getDb();
     const [colRes, batchRes, versesRes] = await Promise.all([
       db.query(
-        `SELECT pc.id, pc.slug, pc.title_ar, pc.title_en, pc.description,
-                pc.collection_kind, pc.matching_strategy, pc.pattern_original,
-                pc.token_count, pc.generation_method, pc.review_status,
-                COUNT(cv.collection_id) AS verse_count
+        `WITH verse_links AS (
+           SELECT collection_id FROM qke_pattern_collection_verses
+           UNION ALL SELECT collection_id FROM qke_pattern_collection_qul_verses
+         ), verse_counts AS (
+           SELECT collection_id,COUNT(*) AS verse_count FROM verse_links GROUP BY collection_id
+         )
+         SELECT pc.id,pc.slug,pc.title_ar,pc.title_en,pc.description,
+                pc.collection_kind,pc.matching_strategy,pc.pattern_original,
+                pc.pattern_normalized,pc.token_count,pc.generation_method,pc.review_status,
+                pc.parent_collection_id,parent.title_ar AS parent_title_ar,
+                COALESCE(vc.verse_count,0) AS verse_count
          FROM qke_pattern_collections pc
-         LEFT JOIN qke_pattern_collection_verses cv ON cv.collection_id = pc.id
-         GROUP BY pc.id
-         ORDER BY COALESCE(pc.updated_at, pc.created_at) DESC, verse_count DESC, pc.title_ar`
+         LEFT JOIN verse_counts vc ON vc.collection_id=pc.id
+         LEFT JOIN qke_pattern_collections parent ON parent.id=pc.parent_collection_id
+         ORDER BY pc.parent_collection_id NULLS FIRST,pc.token_count,pc.title_ar`
       ),
       db.query<{ id: string }>(
         "SELECT id FROM import_batches WHERE status = 'imported' ORDER BY completed_at DESC LIMIT 1"

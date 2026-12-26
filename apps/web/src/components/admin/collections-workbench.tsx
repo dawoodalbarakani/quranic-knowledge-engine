@@ -56,7 +56,10 @@ export type ManagedCollection = {
   collection_kind: string;
   matching_strategy: string;
   pattern_original: string;
+  pattern_normalized: string | null;
   token_count: number | null;
+  parent_collection_id: string | null;
+  parent_title_ar: string | null;
   generation_method: string;
   review_status: string;
   verse_count: number;
@@ -115,9 +118,59 @@ export function CollectionsWorkbench({
   }, [collections]);
 
   const filtered = useMemo(() => {
-    if (statusFilter === 'all') return collections;
-    return collections.filter((c) => c.review_status === statusFilter);
+    const byParent = new Map<string | null, ManagedCollection[]>();
+    for (const collection of collections) {
+      const parentId = collection.parent_collection_id ?? null;
+      const siblings = byParent.get(parentId) ?? [];
+      siblings.push(collection);
+      byParent.set(parentId, siblings);
+    }
+    for (const siblings of byParent.values()) {
+      siblings.sort((a, b) =>
+        (a.token_count ?? 0) - (b.token_count ?? 0) ||
+        a.title_ar.localeCompare(b.title_ar, 'ar')
+      );
+    }
+    const ordered: ManagedCollection[] = [];
+    const visited = new Set<string>();
+    const visit = (parentId: string | null) => {
+      for (const item of byParent.get(parentId) ?? []) {
+        if (visited.has(item.id)) continue;
+        visited.add(item.id);
+        ordered.push(item);
+        visit(item.id);
+      }
+    };
+    visit(null);
+    // Keep orphaned records visible if their parent is missing or cyclic.
+    for (const item of collections) {
+      if (!visited.has(item.id)) ordered.push(item);
+    }
+    return statusFilter === 'all'
+      ? ordered
+      : ordered.filter((c) => c.review_status === statusFilter);
   }, [collections, statusFilter]);
+
+  const hierarchyDepth = useMemo(() => {
+    const byId = new Map(collections.map((item) => [item.id, item]));
+    const depths = new Map<string, number>();
+    const depthOf = (id: string, trail = new Set<string>()): number => {
+      if (depths.has(id)) return depths.get(id)!;
+      if (trail.has(id)) return 0;
+      const item = byId.get(id);
+      if (!item?.parent_collection_id || !byId.has(item.parent_collection_id)) {
+        depths.set(id, 0);
+        return 0;
+      }
+      const nextTrail = new Set(trail);
+      nextTrail.add(id);
+      const depth = depthOf(item.parent_collection_id, nextTrail) + 1;
+      depths.set(id, depth);
+      return depth;
+    };
+    for (const item of collections) depthOf(item.id);
+    return depths;
+  }, [collections]);
 
   async function refreshList() {
     const res = await fetch('/api/admin/collections', { cache: 'no-store' });
@@ -496,7 +549,20 @@ export function CollectionsWorkbench({
                 return (
                   <TableRow key={c.id}>
                     <TableCell className="max-w-[300px] px-5 py-3">
-                      <div className="font-medium text-foreground">{ar ? c.title_ar : (c.title_en || c.title_ar)}</div>
+                      <div
+                        className="font-medium text-foreground"
+                        style={{ paddingInlineStart: `${Math.min(hierarchyDepth.get(c.id) ?? 0, 6) * 18}px` }}
+                      >
+                        {(hierarchyDepth.get(c.id) ?? 0) > 0 && (
+                          <span className="me-1.5 text-muted-foreground" aria-label={t('Subgroup', 'مجموعة فرعية')}>↳</span>
+                        )}
+                        {ar ? c.title_ar : (c.title_en || c.title_ar)}
+                      </div>
+                      {(c.parent_title_ar || (hierarchyDepth.get(c.id) ?? 0) > 0) && (
+                        <div className="ps-4 text-[10px] text-muted-foreground">
+                          {t('Child of', 'فرع من')}: {c.parent_title_ar ?? t('Parent group', 'المجموعة الرئيسية')}
+                        </div>
+                      )}
                       <div className="quran-text truncate text-sm text-muted-foreground" dir="rtl">
                         {c.pattern_original}
                       </div>
