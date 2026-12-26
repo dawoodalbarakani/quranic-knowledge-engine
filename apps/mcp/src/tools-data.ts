@@ -2,7 +2,6 @@ import { normalizeArabic, slugifyPattern, tokenizeNormalizedWords, tokenizeOrigi
 import { hashSecret, newId, sha256Hex } from './crypto.js';
 import { findSurah, SURAH_LIST } from './surahs.js';
 import type { McpDb, McpToolContext, McpToolDefinition } from './types.js';
-import { WIDGET_URIS } from './widgets.js';
 
 function numArg(args: Record<string, unknown>, key: string, fallback: number, min: number, max: number): number {
   const raw = Number(args[key]);
@@ -132,7 +131,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     domain: 'quran',
     requiredScope: 'quran:read',
     readOnly: true,
-    outputTemplate: WIDGET_URIS.quranReader,
     inputSchema: {
       type: 'object',
       properties: {
@@ -157,7 +155,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     domain: 'quran',
     requiredScope: 'quran:read',
     readOnly: true,
-    outputTemplate: WIDGET_URIS.quranReader,
     inputSchema: {
       type: 'object',
       properties: {
@@ -220,7 +217,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     domain: 'quran',
     requiredScope: 'quran:read',
     readOnly: true,
-    outputTemplate: WIDGET_URIS.quranReader,
     inputSchema: {
       type: 'object',
       properties: {
@@ -347,7 +343,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     domain: 'search',
     requiredScope: 'search:read',
     readOnly: true,
-    outputTemplate: WIDGET_URIS.searchExplorer,
     inputSchema: {
       type: 'object',
       properties: {
@@ -417,7 +412,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     domain: 'search',
     requiredScope: 'search:read',
     readOnly: true,
-    outputTemplate: WIDGET_URIS.searchExplorer,
     inputSchema: {
       type: 'object',
       properties: {
@@ -479,7 +473,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     domain: 'search',
     requiredScope: 'search:read',
     readOnly: true,
-    outputTemplate: WIDGET_URIS.searchExplorer,
     inputSchema: {
       type: 'object',
       properties: {
@@ -525,7 +518,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     domain: 'collections',
     requiredScope: 'collections:read',
     readOnly: true,
-    outputTemplate: WIDGET_URIS.patternCollection,
     inputSchema: {
       type: 'object',
       properties: {
@@ -594,7 +586,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     domain: 'collections',
     requiredScope: 'collections:read',
     readOnly: true,
-    outputTemplate: WIDGET_URIS.patternCollection,
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'Collection UUID or slug.' } },
@@ -908,7 +899,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     domain: 'collections',
     requiredScope: 'collections:admin',
     defaultRequiresConfirmation: true,
-    outputTemplate: WIDGET_URIS.adminConsole,
     inputSchema: {
       type: 'object',
       properties: {
@@ -959,7 +949,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     requiredScope: 'collections:admin',
     defaultRequiresConfirmation: true,
     destructive: true,
-    outputTemplate: WIDGET_URIS.adminConsole,
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string' } },
@@ -1077,7 +1066,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     domain: 'morphology',
     requiredScope: 'morphology:decide',
     defaultRequiresConfirmation: true,
-    outputTemplate: WIDGET_URIS.adminConsole,
     inputSchema: {
       type: 'object',
       properties: {
@@ -1175,7 +1163,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     domain: 'morphology',
     requiredScope: 'license:review',
     defaultRequiresConfirmation: true,
-    outputTemplate: WIDGET_URIS.adminConsole,
     inputSchema: {
       type: 'object',
       properties: {
@@ -1444,7 +1431,6 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
     domain: 'imports',
     requiredScope: 'quran:import',
     defaultRequiresConfirmation: true,
-    outputTemplate: WIDGET_URIS.adminConsole,
     inputSchema: { type: 'object', properties: {} },
     buildPreview: async (_args, ctx) => {
       const batchId = await getLatestImportBatchId(ctx.db);
