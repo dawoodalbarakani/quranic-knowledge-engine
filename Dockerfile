@@ -42,6 +42,7 @@ COPY --from=builder /app/apps/mcp/package.json ./apps/mcp/package.json
 COPY --from=builder /app/apps/mcp/dist ./apps/mcp/dist
 COPY --from=builder /app/database ./database
 COPY --from=builder /app/scripts ./scripts
+COPY --from=builder /app/packages ./packages
 COPY --from=builder /app/resources ./resources
 COPY docker/entrypoint.sh /app/docker/entrypoint.sh
 
