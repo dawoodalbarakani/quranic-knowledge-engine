@@ -16,7 +16,7 @@ import {
   Search,
   Shapes,
   Sun,
-  Upload,
+
   Users
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -62,7 +62,6 @@ function routeTitle(pathname: string, ar: boolean): string {
   if (pathname.startsWith('/review/morphology')) return ar ? 'مراجعة الصرف' : 'Morphology Review';
   if (pathname.startsWith('/admin/morphology/licenses')) return ar ? 'تراخيص المصادر' : 'Source Licenses';
   if (pathname.startsWith('/admin/collections')) return ar ? 'إدارة الأنماط' : 'Manage Patterns';
-  if (pathname.startsWith('/admin/imports')) return ar ? 'استيراد المصحف' : 'Quran Imports';
   if (pathname.startsWith('/admin/mcp')) return ar ? 'خادم MCP' : 'MCP Server';
   if (pathname.startsWith('/admin/database')) return ar ? 'قاعدة البيانات' : 'Database';
   if (pathname.startsWith('/admin/users')) return ar ? 'المستخدمون والأدوار' : 'Users & Roles';
@@ -145,12 +144,6 @@ export function CloudShell({
         label: ar ? 'تراخيص المصادر' : 'Source licenses',
         icon: Scale,
         permission: 'qke.morphology.license.review'
-      },
-      {
-        href: '/admin/imports',
-        label: ar ? 'استيراد المصحف' : 'Quran imports',
-        icon: Upload,
-        permission: 'qke.quran.import'
       },
       {
         href: '/admin/mcp',
