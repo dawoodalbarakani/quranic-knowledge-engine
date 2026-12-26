@@ -106,7 +106,7 @@ test('MCP supports API keys, Bearer PATs, scope enforcement, tool disabling, con
   // Canonical PostgreSQL schema stores verse text in the search projection, not quran_verses.
   await db.query("INSERT INTO quran_verses (id, surah_number, ayah_number) VALUES ('v1', 1, 1)");
   await db.query(
-    "INSERT INTO quran_word_occurrences (id, import_batch_id, source_record_key, verse_id, position, source_text) VALUES ('w1', 'b1', '1:1', 'v1', 2, 'ٱللَّهِ')"
+    "INSERT INTO quran_word_occurrences (id, import_batch_id, source_record_key, verse_id, position, source_text) VALUES ('w1', 'b1', '1:1:2', 'v1', 2, 'ٱللَّهِ')"
   );
   await db.query(
     "INSERT INTO qke_pattern_collections (id, slug, title_ar, collection_kind, matching_strategy, pattern_original, review_status) VALUES ('c1', 'pattern-bismillah', 'بسم الله', 'verse_opening', 'prefix', 'بسم الله', 'published')"
@@ -207,6 +207,7 @@ test('MCP supports API keys, Bearer PATs, scope enforcement, tool disabling, con
   );
   assert.equal(morphology.response?.result?.isError, undefined);
   assert.equal(morphology.response?.result?.structuredContent?.found, true);
+  assert.equal(morphology.response?.result?.structuredContent?.word?.verse_text, 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
   assert.equal(morphology.response?.result?.structuredContent?.word?.verse_text, 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
   assert.deepEqual(morphology.response?.result?.structuredContent?.analyses, []);
 
