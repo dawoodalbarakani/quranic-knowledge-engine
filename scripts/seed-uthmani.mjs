@@ -49,6 +49,18 @@ function loadSource() {
 
   const shardsSha256 = shardHasher.digest('hex');
   const verses = JSON.parse(versesRaw.toString('utf8'));
+  const verseCountsBySurah = new Array(115).fill(0);
+  for (const key of Object.keys(verses)) {
+    const surahNumber = Number(key.split(':')[0]);
+    if (Number.isInteger(surahNumber) && surahNumber >= 1 && surahNumber <= 114) {
+      verseCountsBySurah[surahNumber] += 1;
+    }
+  }
+  for (const surah of surahs) {
+    if (verseCountsBySurah[surah.number] !== surah.ayahCount) {
+      throw new Error(`Verse count mismatch for surah ${surah.number}: source has ${verseCountsBySurah[surah.number]}, metadata expects ${surah.ayahCount}.`);
+    }
+  }
   const validation = validateDatasets(verses, words);
   if (!validation.ok) throw new Error('Uthmani source validation failed: ' + validation.errors.slice(0, 5).join('; '));
 
