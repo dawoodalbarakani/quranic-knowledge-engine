@@ -30,6 +30,8 @@ type CollectionMeta = {
   pattern_normalized: string | null;
   token_count: number | null;
   review_status: string;
+  parent_collection_id: string | null;
+  parent_title_ar: string | null;
 };
 
 type VerseRow = {
@@ -50,29 +52,44 @@ export default async function CollectionDetailPage({
 
   let collection: CollectionMeta | null = null;
   let verses: VerseRow[] = [];
+  let children: { id: string; title_ar: string; pattern_original: string; token_count: number | null }[] = [];
   try {
     const db = getDb();
     const [metaRes, versesRes] = await Promise.all([
       db.query<CollectionMeta>(
-        `SELECT id, title_ar, title_en, description, collection_kind,
-                matching_strategy, pattern_original, pattern_normalized,
-                token_count, review_status
-         FROM qke_pattern_collections
-         WHERE id = $1 AND review_status IN ('approved', 'published')`,
+        `SELECT pc.id,pc.title_ar,pc.title_en,pc.description,pc.collection_kind,
+                pc.matching_strategy,pc.pattern_original,pc.pattern_normalized,
+                pc.token_count,pc.review_status,pc.parent_collection_id,
+                parent.title_ar AS parent_title_ar
+         FROM qke_pattern_collections pc
+         LEFT JOIN qke_pattern_collections parent ON parent.id=pc.parent_collection_id
+         WHERE pc.id=$1 AND pc.review_status IN ('approved','published')`,
         [id]
       ),
       db.query<VerseRow>(
-        `SELECT cv.surah_number, cv.ayah_number, cv.match_excerpt, d.text_original
-         FROM qke_pattern_collection_verses cv
-         JOIN qke_search_verse_documents d
-           ON d.import_batch_id = cv.import_batch_id AND d.source_record_key = cv.source_record_key
-         WHERE cv.collection_id = $1
-         ORDER BY cv.position`,
+        `SELECT v.surah_number,v.ayah_number,v.match_excerpt,v.text_original
+         FROM (
+           SELECT cv.surah_number,cv.ayah_number,cv.match_excerpt,d.text_original,cv.position
+           FROM qke_pattern_collection_verses cv
+           JOIN qke_search_verse_documents d
+             ON d.import_batch_id=cv.import_batch_id AND d.source_record_key=cv.source_record_key
+           WHERE cv.collection_id=$1
+           UNION ALL
+           SELECT qv.surah_number,qv.ayah_number,qv.match_excerpt,qv.match_excerpt AS text_original,qv.position
+           FROM qke_pattern_collection_qul_verses qv WHERE qv.collection_id=$1
+         ) v ORDER BY v.position`,
         [id]
       )
     ]);
+    const childrenRes = await db.query(
+      `SELECT id,title_ar,pattern_original,token_count
+       FROM qke_pattern_collections
+       WHERE parent_collection_id=$1 AND review_status IN ('approved','published')
+       ORDER BY token_count,title_ar`, [id]
+    );
     collection = metaRes.rows[0] ?? null;
     verses = versesRes.rows;
+    children = childrenRes.rows;
   } catch {
     notFound();
   }
@@ -110,6 +127,33 @@ export default async function CollectionDetailPage({
           </div>
         }
       />
+
+      {collection.parent_collection_id && (
+        <Button variant="outline" size="sm" asChild>
+          <Link href={`/collections/${collection.parent_collection_id}`}>
+            {ar ? `المجموعة الرئيسية: ${collection.parent_title_ar ?? ''}` : 'Parent pattern group'}
+          </Link>
+        </Button>
+      )}
+
+      {children.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">{ar ? 'المجموعات الفرعية' : 'Subgroups'}</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {children.map((child) => (
+              <Link key={child.id} href={`/collections/${child.id}`}>
+                <Card className="space-y-2 p-4 transition-colors hover:border-primary/40">
+                  <p className="font-semibold">{child.title_ar}</p>
+                  <p className="quran-text text-lg leading-[2]" dir="rtl">{child.pattern_original}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {child.token_count ?? ''} {ar ? 'كلمات' : 'tokens'}
+                  </p>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <Card className="flex flex-wrap items-center justify-between gap-4 bg-muted/40 p-5 shadow-none">
         <div className="space-y-1">
