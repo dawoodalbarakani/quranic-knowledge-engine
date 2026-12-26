@@ -88,7 +88,6 @@ export default async function AdminMcpPage({
           requiredScope: t.requiredScope,
           readOnly: Boolean(t.readOnly),
           destructive: Boolean(t.destructive),
-          outputTemplate: t.outputTemplate ?? null,
           enabled: p ? p.enabled : true,
           requiresConfirmation: p ? p.requiresConfirmation : Boolean(t.defaultRequiresConfirmation),
           rateLimitPerMin: p ? p.rateLimitPerMin : (t.defaultRateLimitPerMin ?? 60)

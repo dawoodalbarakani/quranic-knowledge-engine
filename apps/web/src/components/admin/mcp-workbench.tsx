@@ -88,7 +88,6 @@ export interface McpToolRow {
   requiredScope: string;
   readOnly: boolean;
   destructive: boolean;
-  outputTemplate: string | null;
   inputSchema?: {
     type?: string;
     properties: Record<string, unknown>;
