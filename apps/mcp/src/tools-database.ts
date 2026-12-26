@@ -9,7 +9,6 @@ import {
   type DbMaintenanceOp
 } from './database-ops.js';
 import type { McpToolDefinition } from './types.js';
-import { WIDGET_URIS } from './widgets.js';
 
 function strArg(args: Record<string, unknown>, key: string): string {
   return typeof args[key] === 'string' ? args[key].trim() : '';
@@ -31,7 +30,6 @@ export const DATABASE_ADMIN_TOOLS: McpToolDefinition[] = [
     domain: 'database',
     requiredScope: 'db:read',
     readOnly: true,
-    outputTemplate: WIDGET_URIS.adminConsole,
     inputSchema: { type: 'object', properties: {} },
     execute: async (_args, ctx) => {
       const overview = await getDatabaseOverview(ctx.db);
@@ -67,7 +65,6 @@ export const DATABASE_ADMIN_TOOLS: McpToolDefinition[] = [
     domain: 'database',
     requiredScope: 'db:read',
     readOnly: true,
-    outputTemplate: WIDGET_URIS.adminConsole,
     inputSchema: {
       type: 'object',
       properties: {
@@ -103,7 +100,6 @@ export const DATABASE_ADMIN_TOOLS: McpToolDefinition[] = [
     domain: 'database',
     requiredScope: 'db:read',
     readOnly: true,
-    outputTemplate: WIDGET_URIS.adminConsole,
     inputSchema: {
       type: 'object',
       properties: {
@@ -134,7 +130,6 @@ export const DATABASE_ADMIN_TOOLS: McpToolDefinition[] = [
     requiredScope: 'db:admin',
     defaultRequiresConfirmation: true,
     destructive: true,
-    outputTemplate: WIDGET_URIS.adminConsole,
     inputSchema: {
       type: 'object',
       properties: {
@@ -203,7 +198,6 @@ export const DATABASE_ADMIN_TOOLS: McpToolDefinition[] = [
     domain: 'database',
     requiredScope: 'db:admin',
     defaultRequiresConfirmation: true,
-    outputTemplate: WIDGET_URIS.adminConsole,
     inputSchema: {
       type: 'object',
       properties: {
