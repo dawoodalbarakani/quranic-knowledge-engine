@@ -275,15 +275,28 @@ test('MCP supports API keys, Bearer PATs, scope enforcement, tool disabling, con
     assert.ok(!JSON.stringify(log.input_summary).includes(rawPass));
   }
 
-  // OpenAI Apps SDK widget resource & plugin manifest
-  const widgetRead = await handleJsonRpcMessage(
+  // Midad exposes no ChatGPT App UI resources or output templates.
+  const resources = await handleJsonRpcMessage(
     db,
     adminPrincipal,
-    { jsonrpc: '2.0', id: 6, method: 'resources/read', params: { uri: 'ui://midad/quran-reader' } },
+    { jsonrpc: '2.0', id: 6, method: 'resources/list' },
     'https://midad.example'
   );
-  assert.equal(widgetRead.response?.result?.contents?.[0]?.mimeType, 'text/html+skybridge');
-  assert.match(widgetRead.response?.result?.contents?.[0]?.text ?? '', /window\.openai/);
+  assert.ok(!(resources.response?.result?.resources ?? []).some((resource) => String(resource.uri).startsWith('ui://midad/')));
+  const removedUi = await handleJsonRpcMessage(
+    db,
+    adminPrincipal,
+    { jsonrpc: '2.0', id: 7, method: 'resources/read', params: { uri: 'ui://midad/quran-reader' } },
+    'https://midad.example'
+  );
+  assert.equal(removedUi.response?.error?.code, -32002);
+  const toolList = await handleJsonRpcMessage(
+    db,
+    adminPrincipal,
+    { jsonrpc: '2.0', id: 8, method: 'tools/list' },
+    'https://midad.example'
+  );
+  assert.ok((toolList.response?.result?.tools ?? []).every((tool) => !tool._meta?.['openai/outputTemplate']));
 
   const bundle = buildDownloadablePluginBundle('https://midad.example');
   assert.equal(bundle.skills.length, 5);
