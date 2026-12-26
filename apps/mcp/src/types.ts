@@ -219,7 +219,6 @@ export interface McpToolDefinition {
   defaultRateLimitPerMin?: number;
   readOnly?: boolean;
   destructive?: boolean;
-  outputTemplate?: string;
   inputSchema: {
     type: 'object';
     properties: Record<string, unknown>;
