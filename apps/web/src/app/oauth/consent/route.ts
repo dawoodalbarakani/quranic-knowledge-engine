@@ -2,11 +2,9 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import {
   analyzeOAuthConsentRequest,
-  permissionsToScopes,
   renderOAuthConsentHtml,
   resolveOrFetchClient,
-  type McpDb,
-  type McpScope
+  type McpDb
 } from '@qke/mcp';
 import { getCurrentUser } from '@/lib/qke-current-user';
 import { getDb } from '@/lib/qke-db';
@@ -113,7 +111,7 @@ export async function GET(request: Request) {
     }
   });
 
-  const response = new NextResponse(html, {
+  return new NextResponse(html, {
     status: 200,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
@@ -123,5 +121,4 @@ export async function GET(request: Request) {
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
     }
   });
-  return response;
 }
