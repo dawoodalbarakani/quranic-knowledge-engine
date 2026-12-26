@@ -21,7 +21,7 @@ test('pattern groups form a recursive prefix tree with one-token roots', () => {
   assert.equal(those.parentKey, root.key);
   assert.equal(believers.parentKey, those.key);
   assert.equal(people.parentKey, root.key);
-  assert.equal(believers.originalPattern, 'يَا أَيُّهَا الَّذِينَ آمَنُوا');
+  assert.equal(believers.originalPattern, rows[0].display_text);
   assert.equal(believers.rows.length, 2);
 });
 
