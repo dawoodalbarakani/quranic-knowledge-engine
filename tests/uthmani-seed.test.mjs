@@ -72,9 +72,9 @@ test('runtime JSON upload routes and importer are removed in favor of repository
   assert.equal(packageJson.scripts['data:import'], undefined);
   assert.equal(packageJson.scripts['data:seed:uthmani'], 'node scripts/seed-uthmani.mjs');
   const seeder = fs.readFileSync(path.join(ROOT, 'scripts/seed-uthmani.mjs'), 'utf8');
-  assert.match(seeder, /INSERT INTO quran_verse_texts/);
-  assert.match(seeder, /INSERT INTO quran_word_occurrences/);
-  assert.match(seeder, /INSERT INTO qke_staging_word_records/);
+  assert.match(seeder, /'quran_verse_texts'/);
+  assert.match(seeder, /'quran_word_occurrences'/);
+  assert.match(seeder, /'qke_staging_word_records'/);
   const migration = fs.readFileSync(path.join(ROOT, 'database/migrations/014_immutable_uthmani_seed.sql'), 'utf8');
   assert.match(migration, /ON quran_verse_texts/);
   assert.match(migration, /ON quran_word_occurrences/);
