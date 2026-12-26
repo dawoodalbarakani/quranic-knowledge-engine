@@ -9,7 +9,8 @@ Next.js 16 App Router + TypeScript + next-intl + shadcn/ui + Tailwind CSS v4, bu
   - MCP Server Workbench & Interactive Terminal Test Sandbox (`/admin/mcp`)
   - Database Management Console (`/admin/database`)
   - Morphology Review Queue & Source License Management (`/review/morphology`, `/admin/morphology/licenses`)
-  - Quran Imports & User Role Management (`/admin/imports`, `/admin/users`)
+  - User Role Management (`/admin/users`)
+- **Immutable Quran corpus**: Repository-managed Uthmani verse and word resources are seeded into PostgreSQL during deployment; there is no runtime JSON upload console.
 - **OAuth 2.1 Authorization & Consent**: Interactive consent page with scope selector and DCR security warnings (`/oauth/consent`).
 
 ## Development & Build
