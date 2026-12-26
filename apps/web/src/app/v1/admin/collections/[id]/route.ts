@@ -71,8 +71,42 @@ export async function PATCH(
 
   try {
     const db = getDb();
+    if (body.reviewStatus !== undefined) {
+      const nextStatus = String(body.reviewStatus).trim();
+      const current = await db.query<{ parent_collection_id: string | null }>(
+        'SELECT parent_collection_id FROM qke_pattern_collections WHERE id=$1', [id]
+      );
+      if (current.rowCount === 0) {
+        return NextResponse.json({ error: 'Collection not found.' }, { status: 404 });
+      }
+      const parentId = current.rows[0].parent_collection_id;
+      if (['approved', 'published'].includes(nextStatus) && parentId) {
+        const parent = await db.query<{ review_status: string }>(
+          'SELECT review_status FROM qke_pattern_collections WHERE id=$1', [parentId]
+        );
+        if (!parent.rowCount || !['approved', 'published'].includes(parent.rows[0].review_status)) {
+          return NextResponse.json(
+            { error: 'Approve or publish the parent pattern group before publishing this subgroup.' },
+            { status: 409 }
+          );
+        }
+      }
+      if (!['approved', 'published'].includes(nextStatus)) {
+        const publishedChildren = await db.query(
+          `SELECT id FROM qke_pattern_collections
+           WHERE parent_collection_id=$1 AND review_status IN ('approved','published') LIMIT 1`,
+          [id]
+        );
+        if (publishedChildren.rowCount > 0) {
+          return NextResponse.json(
+            { error: 'Move or unpublish the approved child groups before changing this parent status.' },
+            { status: 409 }
+          );
+        }
+      }
+    }
     const res = await db.query(
-      `UPDATE qke_pattern_collections SET ${sets.join(', ')} WHERE id = $${params.length}`,
+      `UPDATE qke_pattern_collections SET ${sets.join(', ')} WHERE id = ${params.length}`,
       params
     );
     if (res.rowCount === 0) {
