@@ -111,7 +111,8 @@ export async function POST(request: Request) {
       const result = await generatePatternCollections({
         databaseUrl: process.env.DATABASE_URL,
         maxTokens: tokenLength,
-        minOccurrences
+        minOccurrences,
+        kindFilter: ['all','verse_opening','verse_ending','surah_ending'].includes(String(body.kind)) ? String(body.kind) as 'all' | 'verse_opening' | 'verse_ending' | 'surah_ending' : 'all'
       });
       return NextResponse.json(
         { ok: true, ...result, tokenLength, generatedBy: auth.user.displayName },
