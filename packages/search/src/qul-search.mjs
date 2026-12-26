@@ -43,7 +43,7 @@ export function qulVerseSearchSql(request) {
     countText: `SELECT COUNT(*)::int AS total ${source}`,
     text: `SELECT s.record_key AS source_record_key,s.surah_number,s.ayah_number,d.text_original
       ${source} ORDER BY s.surah_number,s.ayah_number LIMIT ${limit} OFFSET ${offset}`,
-    countValues, values: [...f.values, request.limit, request.offset]
+    countValues, values: [...f.values]
   };
 }
 
