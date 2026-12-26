@@ -51,10 +51,11 @@ export async function GET(request: Request) {
          SELECT pc.id,pc.slug,pc.title_ar,pc.title_en,pc.description,
                 pc.collection_kind,pc.matching_strategy,pc.pattern_original,
                 pc.pattern_normalized,pc.token_count,pc.generation_method,
-                pc.review_status,pc.parent_collection_id,pc.created_at,pc.updated_at,
-                COALESCE(vc.verse_count,0) AS verse_count
+                pc.review_status,pc.parent_collection_id,parent.title_ar AS parent_title_ar,
+                pc.created_at,pc.updated_at,COALESCE(vc.verse_count,0) AS verse_count
          FROM qke_pattern_collections pc
          LEFT JOIN verse_counts vc ON vc.collection_id=pc.id
+         LEFT JOIN qke_pattern_collections parent ON parent.id=pc.parent_collection_id
          ORDER BY COALESCE(pc.updated_at,pc.created_at) DESC,verse_count DESC,pc.title_ar`
       ),
       db.query(
