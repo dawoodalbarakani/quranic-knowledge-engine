@@ -3,7 +3,7 @@ BEGIN;
 CREATE TABLE qke_uthmani_seed_manifest (
   dataset_key text PRIMARY KEY,
   import_batch_id uuid NOT NULL UNIQUE REFERENCES import_batches(id) ON DELETE RESTRICT,
-  edition_id uuid NOT NULL REFERENCES quran_text_editions(id) ON DELETE RESTRICT,
+  edition_id uuid NOT NULL UNIQUE REFERENCES quran_text_editions(id) ON DELETE RESTRICT,
   verses_source_sha256 char(64) NOT NULL CHECK (verses_source_sha256 ~ '^[0-9a-f]{64}$'),
   words_source_sha256 char(64) NOT NULL CHECK (words_source_sha256 ~ '^[0-9a-f]{64}$'),
   shards_sha256 char(64) NOT NULL CHECK (shards_sha256 ~ '^[0-9a-f]{64}$'),
@@ -32,6 +32,24 @@ CREATE TRIGGER qke_immutable_uthmani_manifest
 CREATE TRIGGER qke_immutable_uthmani_manifest_truncate
   BEFORE TRUNCATE ON qke_uthmani_seed_manifest
   FOR EACH STATEMENT EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
+
+CREATE OR REPLACE FUNCTION qke_protect_uthmani_seed_batch()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+BEGIN
+  IF EXISTS (SELECT 1 FROM qke_uthmani_seed_manifest WHERE import_batch_id = OLD.id) THEN
+    RAISE EXCEPTION 'The immutable Uthmani seed batch cannot be changed or deleted.'
+      USING ERRCODE = '55000';
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER qke_immutable_uthmani_import_batch
+  BEFORE UPDATE OR DELETE ON import_batches
+  FOR EACH ROW EXECUTE FUNCTION qke_protect_uthmani_seed_batch();
 
 CREATE TRIGGER qke_immutable_uthmani_surahs
   BEFORE UPDATE OR DELETE ON quran_surahs
