@@ -263,10 +263,12 @@ export function CollectionsWorkbench({
     setErrorMsg('');
     setSuccessMsg('');
     try {
-      const res = await fetch(`/api/admin/collections/${encodeURIComponent(id)}`, {
-        method: 'PATCH',
+      const rationale = window.prompt(ar ? 'اكتب مبرر القرار (10 أحرف على الأقل):' : 'Enter decision rationale (at least 10 characters):')?.trim() ?? '';
+      if (rationale.length < 10) return;
+      const res = await fetch(`/api/admin/collections/${encodeURIComponent(id)}/decision`, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reviewStatus }),
+        body: JSON.stringify({ reviewStatus, rationale }),
         cache: 'no-store'
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -499,7 +501,7 @@ export function CollectionsWorkbench({
         </Card>
       </div>
 
-      <Card className="gap-0 overflow-hidden p-0">
+      <Card className="hidden gap-0 overflow-hidden p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-semibold text-foreground">{t('Collections queue', 'قائمة المجموعات')}</h2>

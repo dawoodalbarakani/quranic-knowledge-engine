@@ -5,6 +5,7 @@ import {
   CollectionsWorkbench,
   type ManagedCollection
 } from '@/components/admin/collections-workbench';
+import { PatternHierarchyReview } from '@/components/admin/pattern-hierarchy-review';
 import { AccessDeniedCard, StatusAlert } from '@/components/shared';
 import { getCurrentUser } from '@/lib/qke-current-user';
 import { getDb } from '@/lib/qke-db';
@@ -90,11 +91,16 @@ export default async function AdminCollectionsPage({
   }
 
   return (
-    <CollectionsWorkbench
+    <>
+      <div className="container-shell pt-8">
+        <PatternHierarchyReview locale={locale} collections={collections} />
+      </div>
+      <CollectionsWorkbench
       locale={locale}
       initialCollections={collections}
       hasImportedBatch={hasImportedBatch}
       indexedVerses={indexedVerses}
     />
+    </>
   );
 }
