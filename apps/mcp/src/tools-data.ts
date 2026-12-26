@@ -237,9 +237,11 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
 
       const wordRes = await ctx.db.query<Record<string, unknown>>(
         `SELECT o.id, o.source_text, o.position, o.source_record_key, o.canonical_occurrence_key,
-                v.surah_number, v.ayah_number, v.text_original AS verse_text
+                v.surah_number, v.ayah_number, vd.text_original AS verse_text
          FROM quran_word_occurrences o
          JOIN quran_verses v ON v.id = o.verse_id
+         LEFT JOIN qke_search_verse_documents vd
+           ON vd.import_batch_id = o.import_batch_id AND vd.source_record_key = o.source_record_key
          WHERE v.surah_number = $1 AND v.ayah_number = $2 AND o.position = $3
          LIMIT 1`,
         [surah, ayah, position]
@@ -602,7 +604,7 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
       const idOrSlug = strArg(args, 'id');
       if (!idOrSlug) throw new Error('id is required.');
       const colRes = await ctx.db.query<Record<string, unknown>>(
-        'SELECT * FROM qke_pattern_collections WHERE id = $1 OR slug = $1 LIMIT 1',
+        'SELECT * FROM qke_pattern_collections WHERE CAST(id AS TEXT) = $1 OR slug = $1 LIMIT 1',
         [idOrSlug]
       );
       const collection = colRes.rows[0];
