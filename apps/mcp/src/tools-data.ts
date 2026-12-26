@@ -241,7 +241,9 @@ export const DATA_AND_GOVERNANCE_TOOLS: McpToolDefinition[] = [
          FROM quran_word_occurrences o
          JOIN quran_verses v ON v.id = o.verse_id
          LEFT JOIN qke_search_verse_documents vd
-           ON vd.import_batch_id = o.import_batch_id AND vd.source_record_key = o.source_record_key
+           ON vd.import_batch_id = o.import_batch_id
+          AND vd.surah_number = v.surah_number
+          AND vd.ayah_number = v.ayah_number
          WHERE v.surah_number = $1 AND v.ayah_number = $2 AND o.position = $3
          LIMIT 1`,
         [surah, ayah, position]
