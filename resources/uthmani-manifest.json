@@ -15,5 +15,6 @@
     "surahs": 114,
     "numericOnlyWords": 6236,
     "markerPrefixWords": 199
-  }
+  },
+  "surahMetadataFile": "resources/surah-metadata.json"
 }
