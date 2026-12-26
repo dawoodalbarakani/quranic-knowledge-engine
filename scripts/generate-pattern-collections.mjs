@@ -26,7 +26,7 @@ function alignedPatternTokens(searchText, displayText) {
   return tokens.length === original.length ? { tokens, original } : null;
 }
 
-export function buildPatternHierarchy(rows, { maxTokens = 5, minOccurrences = 2 } = {}) {
+export function buildPatternHierarchy(rows, { maxTokens = 5, minOccurrences = 2, kindFilter = 'all' } = {}) {
   const groups = new Map();
   const add = (kind, strategy, tokens, originalTokens, row) => {
     const pattern = tokens.join(' ');
@@ -42,8 +42,20 @@ export function buildPatternHierarchy(rows, { maxTokens = 5, minOccurrences = 2 
     if (!aligned || !aligned.tokens.length) continue;
     const { tokens, original } = aligned;
     for (let n = 1; n <= Math.min(maxTokens, tokens.length); n += 1) {
-      add('verse_opening', 'prefix', tokens.slice(0, n), original.slice(0, n), row);
-      add('verse_ending', 'suffix', tokens.slice(-n), original.slice(-n), row);
+      if (kindFilter === 'all' || kindFilter === 'verse_opening')
+        add('verse_opening', 'prefix', tokens.slice(0, n), original.slice(0, n), row);
+      if (kindFilter === 'all' || kindFilter === 'verse_ending')
+        add('verse_ending', 'suffix', tokens.slice(-n), original.slice(-n), row);
+    }
+  }
+  if (kindFilter === 'all' || kindFilter === 'surah_ending') {
+    const lastBySurah = new Map();
+    for (const row of rows) lastBySurah.set(Number(row.surah_number), row);
+    for (const row of lastBySurah.values()) {
+      const aligned = alignedPatternTokens(row.search_text, row.display_text);
+      if (!aligned) continue;
+      for (let n = 1; n <= Math.min(maxTokens, aligned.tokens.length); n += 1)
+        add('surah_ending', 'suffix', aligned.tokens.slice(-n), aligned.original.slice(-n), row);
     }
   }
   const eligible = new Map([...groups.entries()].filter(([, g]) => g.rows.length >= minOccurrences));
@@ -60,7 +72,7 @@ export function buildPatternHierarchy(rows, { maxTokens = 5, minOccurrences = 2 
 }
 
 export async function generatePatternCollections({
-  databaseUrl = process.env.DATABASE_URL, maxTokens = 5, minOccurrences = 2
+  databaseUrl = process.env.DATABASE_URL, maxTokens = 5, minOccurrences = 2, kindFilter = 'all'
 } = {}) {
   if (!databaseUrl) throw new Error('DATABASE_URL is required.');
   const pool = new Pool({ connectionString: databaseUrl });
@@ -80,7 +92,7 @@ export async function generatePatternCollections({
       WHERE s.record_kind='verse_text' AND s.text_search IS NOT NULL
       ORDER BY s.surah_number,s.ayah_number`, [VERSE_SEARCH, VERSE_DISPLAY]);
     if (!docs.rowCount) throw new Error('No approved QUL Uthmani Simple verses found.');
-    const groups = buildPatternHierarchy(docs.rows, { maxTokens, minOccurrences });
+    const groups = buildPatternHierarchy(docs.rows, { maxTokens, minOccurrences, kindFilter });
     const ids = new Map();
     let collectionItems = 0;
     const activeSlugs = [];
@@ -136,7 +148,7 @@ export async function generatePatternCollections({
     await client.query('COMMIT');
     return { source: 'QUL', verses: docs.rowCount, collections: groups.length,
       collectionItems, retiredStaleDrafts: retired.rowCount, maxTokens, minOccurrences,
-      reviewStatus: 'draft' };
+      kindFilter, reviewStatus: 'draft' };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
