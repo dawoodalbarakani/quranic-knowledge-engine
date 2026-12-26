@@ -13,12 +13,12 @@ function filters(request, alias, words = false) {
   const bind = (value) => { values.push(value); return '$' + values.length; };
   const query = request.searchQuery;
   if (request.mode === 'word' && !words) {
-    clauses.push(alias + '.text_search ~* ' + bind('(^|\\\\s)' + escapeRegex(query) + '(\\\\s|$)'));
+    clauses.push(alias + '.text_search ~* ' + bind('(^|\\s)' + escapeRegex(query) + '(\\s|$)'));
   } else if (request.mode === 'exact' || request.mode === 'word') {
     clauses.push(alias + '.text_search = ' + bind(query));
   } else {
-    const escaped = query.replace(/[\\\\%_]/gu, '\\\\$&');
-    clauses.push(alias + '.text_search ILIKE ' + bind('%' + escaped + '%') + " ESCAPE '\\\\'");
+    const escaped = query.replace(/[\\%_]/gu, '\\query.replace(/[\\\\%_]/gu, '\\\\$&')');
+    clauses.push(alias + '.text_search ILIKE ' + bind('%' + escaped + '%') + " ESCAPE '\\'");
   }
   if (request.surah !== null) clauses.push(alias + '.surah_number = ' + bind(request.surah));
   if (request.fromAyah !== null) clauses.push(alias + '.ayah_number >= ' + bind(request.fromAyah));
