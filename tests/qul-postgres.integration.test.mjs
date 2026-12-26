@@ -21,6 +21,9 @@ test('PostgreSQL QUL store serves Quran reading and both search projections', { 
          'quran-script/uthmani-word-by-word/uthmani.json.zip'
        )`
     );
+    const datasetPaths = datasets.rows.map((row) => row.resource_path).sort();
+    console.log('QUL script dataset paths:', JSON.stringify(datasetPaths));
+    assert.equal(new Set(datasetPaths).size, 4);
     assert.equal(datasets.rowCount, 4);
     assert.ok(datasets.rows.every((row) => row.imported));
     assert.ok(datasets.rows.some((row) => row.record_count === 6236));
