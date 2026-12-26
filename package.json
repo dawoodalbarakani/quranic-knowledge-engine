@@ -26,7 +26,8 @@
     "mcp:build": "npm run build --workspace=apps/mcp",
     "mcp:start": "npm run start:http --workspace=apps/mcp",
     "mcp:stdio": "npm run start:stdio --workspace=apps/mcp",
-    "data:seed:uthmani": "node scripts/seed-uthmani.mjs"
+    "data:seed:uthmani": "node scripts/seed-uthmani.mjs",
+    "data:seed:qul": "node scripts/seed-qul.mjs"
   },
   "devDependencies": {
     "eslint": "^9.39.0",
