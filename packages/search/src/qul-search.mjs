@@ -28,6 +28,7 @@ function filters(request, alias, words = false) {
 
 export function qulVerseSearchSql(request) {
   const f = filters(request, 's');
+  const countValues = [...f.values];
   const limit = f.bind(request.limit);
   const offset = f.bind(request.offset);
   const source = `FROM qke_qul_records s
@@ -41,12 +42,13 @@ export function qulVerseSearchSql(request) {
     countText: `SELECT COUNT(*)::int AS total ${source}`,
     text: `SELECT s.record_key AS source_record_key,s.surah_number,s.ayah_number,d.text_original
       ${source} ORDER BY s.surah_number,s.ayah_number LIMIT ${limit} OFFSET ${offset}`,
-    countValues: [...f.values], values: [...f.values, request.limit, request.offset]
+    countValues, values: [...f.values, request.limit, request.offset]
   };
 }
 
 export function qulWordSearchSql(request) {
   const f = filters(request, 's', true);
+  const countValues = [...f.values];
   const limit = f.bind(request.limit);
   const offset = f.bind(request.offset);
   const source = `FROM qke_qul_records s
