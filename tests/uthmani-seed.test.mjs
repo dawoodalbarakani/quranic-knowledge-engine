@@ -16,6 +16,9 @@ test('repository Uthmani resources preserve complete source records and expected
   assert.equal(hash(verseBytes), manifest.sourceChecksums.versesSha256);
 
   const verses = JSON.parse(verseBytes.toString('utf8'));
+  const surahs = JSON.parse(fs.readFileSync(path.join(ROOT, manifest.surahMetadataFile), 'utf8'));
+  assert.equal(surahs.length, 114);
+  assert.deepEqual(surahs.map((row) => row.number), Array.from({ length: 114 }, (_, index) => index + 1));
   const wordDir = path.join(ROOT, manifest.wordDirectory);
   const shardNames = fs.readdirSync(wordDir)
     .filter((name) => /^part-\d+\.json$/.test(name))
@@ -68,4 +71,11 @@ test('runtime JSON upload routes and importer are removed in favor of repository
   const packageJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.equal(packageJson.scripts['data:import'], undefined);
   assert.equal(packageJson.scripts['data:seed:uthmani'], 'node scripts/seed-uthmani.mjs');
+  const seeder = fs.readFileSync(path.join(ROOT, 'scripts/seed-uthmani.mjs'), 'utf8');
+  assert.match(seeder, /INSERT INTO quran_verse_texts/);
+  assert.match(seeder, /INSERT INTO quran_word_occurrences/);
+  assert.match(seeder, /INSERT INTO qke_staging_word_records/);
+  const migration = fs.readFileSync(path.join(ROOT, 'database/migrations/014_immutable_uthmani_seed.sql'), 'utf8');
+  assert.match(migration, /ON quran_verse_texts/);
+  assert.match(migration, /ON quran_word_occurrences/);
 });
