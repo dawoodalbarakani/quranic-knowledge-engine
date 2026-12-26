@@ -3,6 +3,7 @@ BEGIN;
 CREATE TABLE qke_uthmani_seed_manifest (
   dataset_key text PRIMARY KEY,
   import_batch_id uuid NOT NULL UNIQUE REFERENCES import_batches(id) ON DELETE RESTRICT,
+  edition_id uuid NOT NULL REFERENCES quran_text_editions(id) ON DELETE RESTRICT,
   verses_source_sha256 char(64) NOT NULL CHECK (verses_source_sha256 ~ '^[0-9a-f]{64}$'),
   words_source_sha256 char(64) NOT NULL CHECK (words_source_sha256 ~ '^[0-9a-f]{64}$'),
   shards_sha256 char(64) NOT NULL CHECK (shards_sha256 ~ '^[0-9a-f]{64}$'),
@@ -30,6 +31,45 @@ CREATE TRIGGER qke_immutable_uthmani_manifest
   FOR EACH ROW EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
 CREATE TRIGGER qke_immutable_uthmani_manifest_truncate
   BEFORE TRUNCATE ON qke_uthmani_seed_manifest
+  FOR EACH STATEMENT EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
+
+CREATE TRIGGER qke_immutable_uthmani_surahs
+  BEFORE UPDATE OR DELETE ON quran_surahs
+  FOR EACH ROW EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
+CREATE TRIGGER qke_immutable_uthmani_surahs_truncate
+  BEFORE TRUNCATE ON quran_surahs
+  FOR EACH STATEMENT EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
+CREATE TRIGGER qke_immutable_uthmani_verses_canonical
+  BEFORE UPDATE OR DELETE ON quran_verses
+  FOR EACH ROW EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
+CREATE TRIGGER qke_immutable_uthmani_verses_canonical_truncate
+  BEFORE TRUNCATE ON quran_verses
+  FOR EACH STATEMENT EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
+CREATE TRIGGER qke_immutable_uthmani_occurrences
+  BEFORE UPDATE OR DELETE ON quran_word_occurrences
+  FOR EACH ROW EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
+CREATE TRIGGER qke_immutable_uthmani_occurrences_truncate
+  BEFORE TRUNCATE ON quran_word_occurrences
+  FOR EACH STATEMENT EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
+
+CREATE OR REPLACE FUNCTION qke_reject_immutable_uthmani_verse_text_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+BEGIN
+  IF TG_OP = 'DELETE' OR NEW.text_original IS DISTINCT FROM OLD.text_original THEN
+    RAISE EXCEPTION 'Uthmani verse text is immutable; publish a new edition instead.'
+      USING ERRCODE = '55000';
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER qke_immutable_uthmani_verse_texts
+  BEFORE UPDATE OR DELETE ON quran_verse_texts
+  FOR EACH ROW EXECUTE FUNCTION qke_reject_immutable_uthmani_verse_text_mutation();
+CREATE TRIGGER qke_immutable_uthmani_verse_texts_truncate
+  BEFORE TRUNCATE ON quran_verse_texts
   FOR EACH STATEMENT EXECUTE FUNCTION qke_reject_immutable_uthmani_mutation();
 
 CREATE TRIGGER qke_immutable_uthmani_verses
