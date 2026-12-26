@@ -157,8 +157,8 @@ export function CollectionsWorkbench({
       await refreshList();
       setSuccessMsg(
         ar
-          ? `اكتمل المسح: ${formatNumber(data.created ?? 0)} مجموعة جديدة، ${formatNumber(data.updated ?? 0)} محدثة (${formatNumber(data.verseLinks ?? 0)} ارتباط آية).`
-          : `Scan complete: ${formatNumber(data.created ?? 0)} created, ${formatNumber(data.updated ?? 0)} updated (${formatNumber(data.verseLinks ?? 0)} verse links).`
+          ? `اكتمل بناء الشجرة: ${formatNumber(data.collections ?? 0)} مجموعة، ${formatNumber(data.collectionItems ?? 0)} ارتباط آية، ${formatNumber(data.retiredStaleDrafts ?? 0)} مسودة قديمة مؤرشفة.`
+          : `Hierarchy generated: ${formatNumber(data.collections ?? 0)} groups, ${formatNumber(data.collectionItems ?? 0)} verse links, ${formatNumber(data.retiredStaleDrafts ?? 0)} stale drafts retired.`
       );
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : t('Generation failed.', 'تعذر توليد المجموعات.'));
@@ -306,8 +306,8 @@ export function CollectionsWorkbench({
             </CardTitle>
             <CardDescription className="text-xs">
               {t(
-                'Runs a deterministic scan over the latest imported batch and saves candidates as draft until approved.',
-                'يجري مسحاً دقيقاً على آخر دفعة مستوردة ويحفظ المرشحين كمسودات حتى يتم اعتمادها ونشرها.'
+                'Builds a recursive pattern tree from the unified QUL Quran corpus. Every level is saved as a draft until reviewed.',
+                'يبني شجرة أنماط متفرعة من بيانات QUL الموحدة، ويحفظ كل المستويات كمسودات حتى مراجعتها واعتمادها.'
               )}
             </CardDescription>
           </CardHeader>
