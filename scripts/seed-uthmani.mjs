@@ -113,6 +113,16 @@ export async function seedUthmani({ databaseUrl = process.env.DATABASE_URL } = {
         throw new Error('An existing Uthmani seed manifest conflicts with the repository resources. Refusing to overwrite immutable data.');
       }
       batchId = row.import_batch_id;
+      const [verseCount, wordCount] = await Promise.all([
+        client.query('SELECT COUNT(*)::int AS count FROM qke_staging_verse_records WHERE import_batch_id=$1', [batchId]),
+        client.query('SELECT COUNT(*)::int AS count FROM qke_staging_word_records WHERE import_batch_id=$1', [batchId])
+      ]);
+      if (
+        Number(verseCount.rows[0].count) !== source.validation.summary.verseRecords ||
+        Number(wordCount.rows[0].count) !== source.validation.summary.wordRecords
+      ) {
+        throw new Error('Existing immutable seed rows do not match the manifest. Refusing to repair or overwrite them.');
+      }
       idempotentReplay = true;
     } else {
       const sourceRow = await client.query(
@@ -206,7 +216,31 @@ export async function seedUthmani({ databaseUrl = process.env.DATABASE_URL } = {
     await pool.end();
   }
 
-  const indexed = await indexSearchProjection({ databaseUrl, batchId });
+  const projectionPool = new Pool({ connectionString: databaseUrl, max: 2, application_name: 'qke-uthmani-projection-check' });
+  let indexed;
+  try {
+    const [verseProjection, wordProjection] = await Promise.all([
+      projectionPool.query(
+        "SELECT COUNT(*)::int AS count FROM qke_search_verse_documents WHERE import_batch_id=$1 AND normalization_version='qke-arabic-search-0.1.0'",
+        [batchId]
+      ),
+      projectionPool.query(
+        "SELECT COUNT(*)::int AS count FROM qke_search_word_documents WHERE import_batch_id=$1 AND normalization_version='qke-arabic-search-0.1.0'",
+        [batchId]
+      )
+    ]);
+    const verseDocuments = Number(verseProjection.rows[0].count);
+    const wordDocuments = Number(wordProjection.rows[0].count);
+    if (
+      verseDocuments === source.validation.summary.verseRecords &&
+      wordDocuments === source.validation.summary.wordRecords
+    ) {
+      indexed = { batchId, verseDocuments, wordDocuments, projectionAlreadyCurrent: true };
+    }
+  } finally {
+    await projectionPool.end();
+  }
+  if (!indexed) indexed = await indexSearchProjection({ databaseUrl, batchId });
   return {
     datasetKey: source.manifest.datasetKey,
     batchId,
