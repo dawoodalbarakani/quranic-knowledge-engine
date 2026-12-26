@@ -19,6 +19,7 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run mcp:build
+      - run: npm run build --workspace=@qke/database
       - run: node --test tests/*.test.mjs
       - run: npm run lint
       - run: env -u NODE_ENV npm run build
