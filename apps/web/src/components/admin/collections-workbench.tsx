@@ -147,10 +147,9 @@ export function CollectionsWorkbench({
         cache: 'no-store'
       });
       const data = (await res.json().catch(() => ({}))) as {
-        created?: number;
-        updated?: number;
-        totalCandidates?: number;
-        verseLinks?: number;
+        collections?: number;
+        collectionItems?: number;
+        retiredStaleDrafts?: number;
         error?: string;
       };
       if (!res.ok) throw new Error(data.error ?? t('Generation failed.', 'تعذر توليد المجموعات.'));
