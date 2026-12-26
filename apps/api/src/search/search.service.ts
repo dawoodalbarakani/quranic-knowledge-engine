@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { PostgresDatabase } from '@qke/database';
+import { buildSearchRequest } from '../../../../packages/search/src/search.mjs';
 import {
-  buildSearchRequest,
   qulVerseSearchSql,
   qulWordSearchSql,
   qulSurahWordsSql
