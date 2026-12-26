@@ -28,6 +28,16 @@ test('QUL word search joins plain search tokens to Uthmani word display records'
   assert.match(sql.text, /uthmani-word-by-word/);
   assert.match(sql.text, /s\.text_search = \$1/);
   assert.match(sql.text, /word_position/);
+  assert.match(sql.text, /text_search !~ '\^\[٠-٩0-9\]\+\
+});
+
+test('QUL reading queries target the unified immutable records', () => {
+  assert.match(qulSurahIndexSql().text, /qke_qul_records/);
+  assert.deepEqual(qulSurahVersesSql(2).values, [2]);
+  assert.deepEqual(qulSurahWordsSql(2, 255).values, [2, 255]);
+  assert.match(qulSurahWordsSql(2, 255).text, /AND w\.ayah_number=\$2/);
+});
+/);
 });
 
 test('QUL reading queries target the unified immutable records', () => {
