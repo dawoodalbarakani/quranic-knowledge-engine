@@ -99,7 +99,6 @@ export function DashboardOverview({
   const ar = locale === 'ar';
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const perms = new Set(currentUser?.permissions ?? []);
-  const canImport = perms.has('qke.quran.import');
   const canReview = perms.has('qke.morphology.review.read');
   const canLicenses = perms.has('qke.morphology.license.review');
   const canUsers = perms.has('qke.users.manage');
@@ -165,16 +164,6 @@ export function DashboardOverview({
       action: ar ? 'إدارة التراخيص' : 'Manage licenses',
       disablePrefetch: true
     },
-    canImport && {
-      icon: Upload,
-      title: ar ? 'استيراد أرشيفات المصحف' : 'Quran archive imports',
-      description: ar
-        ? 'ارفع ملفي الآيات والكلمات العثمانيين مع التحقق من بصمة SHA-256.'
-        : 'Upload verified Uthmani JSON archives with SHA-256 integrity verification.',
-      href: '/admin/imports',
-      action: ar ? 'فتح الاستيراد' : 'Open imports',
-      disablePrefetch: true
-    },
     canUsers && {
       icon: Users,
       title: ar ? 'إدارة المستخدمين والأدوار' : 'Users & roles',
@@ -226,14 +215,7 @@ export function DashboardOverview({
                 {ar ? 'المصحف' : 'Reader'}
               </Link>
             </Button>
-            {canImport ? (
-              <Button variant="outline" asChild size="sm">
-                <Link href="/admin/imports" prefetch={false}>
-                  <Upload className="size-4" />
-                  {ar ? 'استيراد' : 'Import'}
-                </Link>
-              </Button>
-            ) : !currentUser ? (
+            {!currentUser ? (
               <Button variant="outline" asChild size="sm">
                 <Link href="/review/morphology/login" prefetch={false}>
                   <LogIn className="size-4" />
