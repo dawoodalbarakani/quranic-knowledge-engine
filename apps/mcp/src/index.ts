@@ -4,7 +4,6 @@ export * from './audit.js';
 export * from './auth.js';
 export * from './oauth.js';
 export * from './confirmations.js';
-export * from './widgets.js';
 export * from './plugin.js';
 export * from './tools.js';
 export * from './database-ops.js';
