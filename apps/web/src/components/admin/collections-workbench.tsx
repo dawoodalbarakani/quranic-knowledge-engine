@@ -91,7 +91,7 @@ export function CollectionsWorkbench({
   const [successMsg, setSuccessMsg] = useState('');
 
   // Auto-generate form state
-  const [tokenLength, setTokenLength] = useState('3');
+  const [tokenLength, setTokenLength] = useState('5');
   const [minOccurrences, setMinOccurrences] = useState('3');
   const [genKind, setGenKind] = useState('all');
 
@@ -328,12 +328,13 @@ export function CollectionsWorkbench({
                   </Select>
                 </LabeledField>
 
-                <LabeledField htmlFor="gen-len" label={t('Word count', 'عدد الكلمات')}>
+                <LabeledField htmlFor="gen-len" label={t('Maximum hierarchy depth', 'أقصى عمق للتفرع')}>
                   <Select dir={ar ? 'rtl' : 'ltr'} value={tokenLength} onValueChange={setTokenLength}>
                     <SelectTrigger id="gen-len" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="1">1</SelectItem>
                       <SelectItem value="2">2</SelectItem>
                       <SelectItem value="3">3</SelectItem>
                       <SelectItem value="4">4</SelectItem>

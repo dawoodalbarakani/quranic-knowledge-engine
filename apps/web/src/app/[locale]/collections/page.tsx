@@ -30,7 +30,7 @@ export default async function CollectionsPage({
          SELECT collection_id,COUNT(*) AS verse_count FROM verse_links GROUP BY collection_id
        ), child_counts AS (
          SELECT parent_collection_id,COUNT(*) AS children_count
-         FROM qke_pattern_collections GROUP BY parent_collection_id
+         FROM qke_pattern_collections WHERE parent_collection_id IS NOT NULL GROUP BY parent_collection_id
        )
        SELECT pc.id,pc.slug,pc.title_ar,pc.title_en,pc.description,
               pc.collection_kind,pc.matching_strategy,pc.pattern_original,

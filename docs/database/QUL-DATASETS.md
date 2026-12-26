@@ -61,3 +61,17 @@ npm run data:seed:qul
 Requires PostgreSQL `DATABASE_URL`, Node.js 22+, migrations 015 and 016 applied, and `resources/qul-bundle.zip`. Import is transactional and idempotent for an unchanged source bundle.
 
 The source bundle remains as provenance. Legacy Quran data dumps are removed from the current Git tree; Git history is not rewritten. Existing production database rows are not deleted by this repository cleanup.
+
+
+## Hierarchical Quranic patterns
+
+Pattern collections form an adjacency-list tree through `parent_collection_id`. A root collection represents a one-token opening or ending; each longer phrase is attached to its immediate shorter parent. There is no fixed maximum depth in the database. The generator defaults to five tokens but accepts a configurable depth.
+
+For example, a vocative opening is grouped as one logical token while preserving the original Uthmani spelling in the display pattern:
+
+- `يَا أَيُّهَا` — root pattern (one logical token)
+  - `يَا أَيُّهَا الَّذِينَ` — child
+    - `يَا أَيُّهَا الَّذِينَ آمَنُوا` — grandchild
+  - `يَا أَيُّهَا النَّاسُ` — another child
+
+Search keys are derived from the approved Uthmani Simple edition; displayed patterns and matched verses retain the vocalized Uthmani text. The generator writes matches to `qke_pattern_collection_qul_verses`, linked to immutable QUL source records. Generated collections remain drafts until reviewed and approved. Public collection pages expose root groups and navigate recursively through approved child groups.
