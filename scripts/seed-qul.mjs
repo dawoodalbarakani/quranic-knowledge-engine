@@ -221,7 +221,7 @@ async function seed() {
           'VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,CASE WHEN $7 THEN now() ELSE NULL END) ' +
           'ON CONFLICT (dataset_key) DO UPDATE SET source_url=EXCLUDED.source_url,license_label=EXCLUDED.license_label,license_url=EXCLUDED.license_url,license_status=EXCLUDED.license_status,imported=EXCLUDED.imported,record_count=EXCLUDED.record_count,metadata=EXCLUDED.metadata,imported_at=EXCLUDED.imported_at',
           [dataset.key, dataset.resourcePath, dataset.sourceUrl, dataset.license.label, dataset.license.url,
-            dataset.license.status, allowed, allowed ? dataset.records.length : 0, dataset.sourceSha,
+            dataset.license.status, allowed, dataset.records.length, dataset.sourceSha,
             JSON.stringify({ bundleSha256: bundleHash, originalArchive: dataset.resourcePath, requiredAttribution: attribution })]
         );
         if (allowed) {
