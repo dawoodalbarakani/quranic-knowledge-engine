@@ -5,6 +5,10 @@ if [ "${MIGRATE_ON_BOOT:-true}" = "true" ]; then
   node /app/scripts/run-migrations.mjs
 fi
 
+if [ "${SEED_UTHMANI_ON_BOOT:-true}" = "true" ]; then
+  node /app/scripts/seed-uthmani.mjs
+fi
+
 if [ "${1:-}" = "web" ]; then
   shift
   if [ -f /app/apps/web/.next/standalone/apps/web/server.js ]; then

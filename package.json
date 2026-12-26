@@ -17,7 +17,6 @@
     "data:validate": "node scripts/validate-datasets.mjs",
     "data:report": "node scripts/validate-datasets.mjs --report data/reports/validation-report.json",
     "format": "prettier --write .",
-    "data:import": "node scripts/import-datasets.mjs",
     "search:index": "node scripts/index-search-projection.mjs",
     "api:start": "npm run start --workspace=apps/api",
     "api:dev": "npm run dev --workspace=apps/api",
@@ -26,7 +25,8 @@
     "collections:generate": "node scripts/generate-pattern-collections.mjs",
     "mcp:build": "npm run build --workspace=apps/mcp",
     "mcp:start": "npm run start:http --workspace=apps/mcp",
-    "mcp:stdio": "npm run start:stdio --workspace=apps/mcp"
+    "mcp:stdio": "npm run start:stdio --workspace=apps/mcp",
+    "data:seed:uthmani": "node scripts/seed-uthmani.mjs"
   },
   "devDependencies": {
     "eslint": "^9.39.0",

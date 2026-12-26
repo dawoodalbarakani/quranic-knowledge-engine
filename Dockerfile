@@ -10,6 +10,7 @@ COPY apps ./apps
 COPY packages ./packages
 COPY database ./database
 COPY scripts ./scripts
+COPY resources ./resources
 
 RUN npm install --workspaces --include-workspace-root --no-audit --no-fund
 RUN npm run mcp:build
@@ -41,6 +42,7 @@ COPY --from=builder /app/apps/mcp/package.json ./apps/mcp/package.json
 COPY --from=builder /app/apps/mcp/dist ./apps/mcp/dist
 COPY --from=builder /app/database ./database
 COPY --from=builder /app/scripts ./scripts
+COPY --from=builder /app/resources ./resources
 COPY docker/entrypoint.sh /app/docker/entrypoint.sh
 
 RUN chmod +x /app/docker/entrypoint.sh && mkdir -p /app/data && chown -R node:node /app
