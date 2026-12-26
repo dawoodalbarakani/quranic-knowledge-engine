@@ -28,14 +28,18 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - name: Apply PostgreSQL migrations and seed the immutable Uthmani corpus
+      - name: Apply PostgreSQL migrations and seed the approved QUL datasets
         env:
           DATABASE_DRIVER: postgres
           DATABASE_URL: postgresql://qke:qke@localhost:5432/qke
-        run: node scripts/run-migrations.mjs && npm run data:seed:uthmani
+        run: node scripts/run-migrations.mjs && npm run data:seed:qul
       - run: npm run mcp:build
       - run: npm run build --workspace=@qke/database
       - run: node --test tests/*.test.mjs
+      - name: Verify QUL PostgreSQL query paths
+        env:
+          DATABASE_URL: postgresql://qke:qke@localhost:5432/qke
+        run: node --test tests/qul-postgres.integration.test.mjs tests/pattern-hierarchy-postgres.integration.test.mjs
       - run: npm run typecheck
       - run: npm run lint
       - run: env -u NODE_ENV npm run build

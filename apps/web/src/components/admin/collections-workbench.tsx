@@ -91,7 +91,7 @@ export function CollectionsWorkbench({
   const [successMsg, setSuccessMsg] = useState('');
 
   // Auto-generate form state
-  const [tokenLength, setTokenLength] = useState('3');
+  const [tokenLength, setTokenLength] = useState('5');
   const [minOccurrences, setMinOccurrences] = useState('3');
   const [genKind, setGenKind] = useState('all');
 
@@ -147,18 +147,17 @@ export function CollectionsWorkbench({
         cache: 'no-store'
       });
       const data = (await res.json().catch(() => ({}))) as {
-        created?: number;
-        updated?: number;
-        totalCandidates?: number;
-        verseLinks?: number;
+        collections?: number;
+        collectionItems?: number;
+        retiredStaleDrafts?: number;
         error?: string;
       };
       if (!res.ok) throw new Error(data.error ?? t('Generation failed.', 'تعذر توليد المجموعات.'));
       await refreshList();
       setSuccessMsg(
         ar
-          ? `اكتمل المسح: ${formatNumber(data.created ?? 0)} مجموعة جديدة، ${formatNumber(data.updated ?? 0)} محدثة (${formatNumber(data.verseLinks ?? 0)} ارتباط آية).`
-          : `Scan complete: ${formatNumber(data.created ?? 0)} created, ${formatNumber(data.updated ?? 0)} updated (${formatNumber(data.verseLinks ?? 0)} verse links).`
+          ? `اكتمل بناء الشجرة: ${formatNumber(data.collections ?? 0)} مجموعة، ${formatNumber(data.collectionItems ?? 0)} ارتباط آية، ${formatNumber(data.retiredStaleDrafts ?? 0)} مسودة قديمة مؤرشفة.`
+          : `Hierarchy generated: ${formatNumber(data.collections ?? 0)} groups, ${formatNumber(data.collectionItems ?? 0)} verse links, ${formatNumber(data.retiredStaleDrafts ?? 0)} stale drafts retired.`
       );
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : t('Generation failed.', 'تعذر توليد المجموعات.'));
@@ -306,8 +305,8 @@ export function CollectionsWorkbench({
             </CardTitle>
             <CardDescription className="text-xs">
               {t(
-                'Runs a deterministic scan over the latest imported batch and saves candidates as draft until approved.',
-                'يجري مسحاً دقيقاً على آخر دفعة مستوردة ويحفظ المرشحين كمسودات حتى يتم اعتمادها ونشرها.'
+                'Builds a recursive pattern tree from the unified QUL Quran corpus. Every level is saved as a draft until reviewed.',
+                'يبني شجرة أنماط متفرعة من بيانات QUL الموحدة، ويحفظ كل المستويات كمسودات حتى مراجعتها واعتمادها.'
               )}
             </CardDescription>
           </CardHeader>
@@ -328,12 +327,13 @@ export function CollectionsWorkbench({
                   </Select>
                 </LabeledField>
 
-                <LabeledField htmlFor="gen-len" label={t('Word count', 'عدد الكلمات')}>
+                <LabeledField htmlFor="gen-len" label={t('Maximum hierarchy depth', 'أقصى عمق للتفرع')}>
                   <Select dir={ar ? 'rtl' : 'ltr'} value={tokenLength} onValueChange={setTokenLength}>
                     <SelectTrigger id="gen-len" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="1">1</SelectItem>
                       <SelectItem value="2">2</SelectItem>
                       <SelectItem value="3">3</SelectItem>
                       <SelectItem value="4">4</SelectItem>

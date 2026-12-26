@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/qke-db';
+import { qulSurahWordsSql } from '@/lib/qke-qul';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,16 +16,8 @@ export async function GET(
   }
   try {
     const db = getDb();
-    const result = await db.query(
-      `SELECT d.source_record_key, d.word_position, d.text_original, wo.id AS word_occurrence_id, wo.canonical_occurrence_key
-       FROM qke_search_word_documents d
-       LEFT JOIN quran_word_occurrences wo
-         ON wo.import_batch_id = d.import_batch_id AND wo.source_record_key = d.source_record_key
-       WHERE d.import_batch_id = (SELECT id FROM import_batches WHERE status = 'imported' ORDER BY completed_at DESC LIMIT 1)
-         AND d.surah_number = $1 AND d.ayah_number = $2
-       ORDER BY d.word_position`,
-      [surah, ayah]
-    );
+    const sql = qulSurahWordsSql(surah, ayah);
+    const result = await db.query(sql.text, sql.values);
     return NextResponse.json({ surah, ayah, words: result.rows }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return NextResponse.json({ error: 'Could not load verse words.' }, { status: 500 });
