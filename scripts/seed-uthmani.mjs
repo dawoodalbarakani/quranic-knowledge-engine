@@ -369,6 +369,12 @@ export async function seedUthmani({ databaseUrl = process.env.DATABASE_URL } = {
     await projectionPool.end();
   }
   if (!indexed) indexed = await indexSearchProjection({ databaseUrl, batchId });
+  if (
+    Number(indexed.verseDocuments) !== source.validation.summary.verseRecords ||
+    Number(indexed.wordDocuments) !== source.validation.summary.wordRecords
+  ) {
+    throw new Error('Search projection row-count verification failed.');
+  }
   return {
     datasetKey: source.manifest.datasetKey,
     batchId,
