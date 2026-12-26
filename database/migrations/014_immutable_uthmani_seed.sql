@@ -36,7 +36,7 @@ CREATE TRIGGER qke_immutable_uthmani_manifest_truncate
 CREATE OR REPLACE FUNCTION qke_protect_uthmani_seed_batch()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 BEGIN
   IF EXISTS (SELECT 1 FROM qke_uthmani_seed_manifest WHERE import_batch_id = OLD.id) THEN
     RAISE EXCEPTION 'The immutable Uthmani seed batch cannot be changed or deleted.'
@@ -45,7 +45,7 @@ BEGIN
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 CREATE TRIGGER qke_immutable_uthmani_import_batch
   BEFORE UPDATE OR DELETE ON import_batches
@@ -73,7 +73,7 @@ CREATE TRIGGER qke_immutable_uthmani_occurrences_truncate
 CREATE OR REPLACE FUNCTION qke_reject_immutable_uthmani_verse_text_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 BEGIN
   IF TG_OP = 'DELETE' OR NEW.text_original IS DISTINCT FROM OLD.text_original THEN
     RAISE EXCEPTION 'Uthmani verse text is immutable; publish a new edition instead.'
@@ -81,7 +81,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 CREATE TRIGGER qke_immutable_uthmani_verse_texts
   BEFORE UPDATE OR DELETE ON quran_verse_texts
