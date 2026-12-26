@@ -17,7 +17,7 @@ function filters(request, alias, words = false) {
   } else if (request.mode === 'exact' || request.mode === 'word') {
     clauses.push(alias + '.text_search = ' + bind(query));
   } else {
-    const escaped = query.replace(/[\\%_]/gu, '\\query.replace(/[\\\\%_]/gu, '\\\\$&')');
+    const escaped = query.replace(/[\\%_]/gu, '\\$&');
     clauses.push(alias + '.text_search ILIKE ' + bind('%' + escaped + '%') + " ESCAPE '\\'");
   }
   if (request.surah !== null) clauses.push(alias + '.surah_number = ' + bind(request.surah));
