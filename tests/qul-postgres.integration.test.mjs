@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import { buildSearchRequest } from '../packages/search/src/search.mjs';
 import {
-  qulVerseSearchSql, qulWordSearchSql, qulSurahVersesSql, qulSurahWordsSql
+  qulVerseSearchSql, qulWordSearchSql, qulSurahVersesSql, qulSurahWordsSql, qulSurahMetadataSql
 } from '../packages/search/src/qul-search.mjs';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -25,6 +25,10 @@ test('PostgreSQL QUL store serves Quran reading and both search projections', { 
     assert.ok(datasets.rows.every((row) => row.imported));
     assert.ok(datasets.rows.some((row) => row.record_count === 6236));
     assert.ok(datasets.rows.some((row) => row.record_count === 83668));
+
+    const surahMetadata = await pool.query(qulSurahMetadataSql().text);
+    assert.equal(surahMetadata.rowCount, 114);
+    assert.equal(surahMetadata.rows[0].name_ar, 'الفاتحة');
 
     const verses = await pool.query(qulSurahVersesSql(1).text, [1]);
     assert.equal(verses.rowCount, 7);
