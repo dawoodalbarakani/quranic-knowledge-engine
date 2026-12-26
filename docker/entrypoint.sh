@@ -5,8 +5,8 @@ if [ "${MIGRATE_ON_BOOT:-true}" = "true" ]; then
   node /app/scripts/run-migrations.mjs
 fi
 
-if [ "${1:-}" = "web" ] && [ "${SEED_UTHMANI_ON_BOOT:-false}" = "true" ]; then
-  node /app/scripts/seed-uthmani.mjs
+if [ "${1:-}" = "web" ] && [ "${SEED_QUL_ON_BOOT:-false}" = "true" ]; then
+  node /app/scripts/seed-qul.mjs
 fi
 
 if [ "${1:-}" = "web" ]; then
