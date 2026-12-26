@@ -20,7 +20,6 @@ import {
   permissionsToScopes,
   queryAuditLogs,
   recordAuditLog,
-  renderWidgetHtml,
   rotateOAuthClientSecret,
   updateApiKeyStatus,
   updateOAuthClient,
@@ -73,7 +72,6 @@ export async function GET(request: Request) {
         requiredScope: t.requiredScope,
         readOnly: Boolean(t.readOnly),
         destructive: Boolean(t.destructive),
-        outputTemplate: t.outputTemplate ?? null,
         inputSchema: described.inputSchema,
         enabled: p ? p.enabled : true,
         requiresConfirmation: p ? p.requiresConfirmation : Boolean(t.defaultRequiresConfirmation),
@@ -350,13 +348,6 @@ export async function POST(request: Request) {
       const out = await handleJsonRpcMessage(db, principal, requestEnvelope, baseUrl);
       const durationMs = Date.now() - started;
 
-      let widgetHtml: string | null = null;
-      if (method === 'tools/call' && rpcParams.name) {
-        const tool = ALL_MCP_TOOLS.find((t) => t.name === rpcParams.name);
-        if (tool?.outputTemplate) {
-          widgetHtml = renderWidgetHtml(tool.outputTemplate);
-        }
-      }
 
       return NextResponse.json({
         ok: true,
@@ -365,8 +356,7 @@ export async function POST(request: Request) {
         sessionId: out.sessionId ?? null,
         request: requestEnvelope,
         response: out.response,
-        rpc: out.response,
-        widgetHtml
+        rpc: out.response
       });
     }
 

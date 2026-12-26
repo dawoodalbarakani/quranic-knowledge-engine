@@ -10,7 +10,6 @@ import {
   type McpToolDefinition,
   type McpToolPolicy
 } from './types.js';
-import { WIDGET_URIS } from './widgets.js';
 
 function strArg(args: Record<string, unknown>, key: string): string {
   return typeof args[key] === 'string' ? args[key].trim() : '';
@@ -93,7 +92,6 @@ export function buildAdminTools(deps: AdminToolDeps): McpToolDefinition[] {
       domain: 'admin',
       requiredScope: 'users:manage',
       defaultRequiresConfirmation: true,
-      outputTemplate: WIDGET_URIS.adminConsole,
       inputSchema: {
         type: 'object',
         properties: {
@@ -152,7 +150,6 @@ export function buildAdminTools(deps: AdminToolDeps): McpToolDefinition[] {
       domain: 'admin',
       requiredScope: 'users:manage',
       defaultRequiresConfirmation: true,
-      outputTemplate: WIDGET_URIS.adminConsole,
       inputSchema: {
         type: 'object',
         properties: {
@@ -244,7 +241,6 @@ export function buildAdminTools(deps: AdminToolDeps): McpToolDefinition[] {
       domain: 'admin',
       requiredScope: 'mcp:admin',
       readOnly: true,
-      outputTemplate: WIDGET_URIS.adminConsole,
       inputSchema: { type: 'object', properties: {} },
       execute: async (_args, ctx) => {
         const tools = deps.getAllTools();
@@ -297,7 +293,6 @@ export function buildAdminTools(deps: AdminToolDeps): McpToolDefinition[] {
             requiredScope: t.requiredScope,
             readOnly: Boolean(t.readOnly),
             destructive: Boolean(t.destructive),
-            outputTemplate: t.outputTemplate ?? null,
             enabled: p ? p.enabled : true,
             requiresConfirmation: p ? p.requiresConfirmation : Boolean(t.defaultRequiresConfirmation),
             rateLimitPerMin: p ? p.rateLimitPerMin : (t.defaultRateLimitPerMin ?? 60)
@@ -317,7 +312,6 @@ export function buildAdminTools(deps: AdminToolDeps): McpToolDefinition[] {
       domain: 'admin',
       requiredScope: 'mcp:admin',
       defaultRequiresConfirmation: true,
-      outputTemplate: WIDGET_URIS.adminConsole,
       inputSchema: {
         type: 'object',
         properties: {
@@ -391,7 +385,6 @@ export function buildAdminTools(deps: AdminToolDeps): McpToolDefinition[] {
       domain: 'admin',
       requiredScope: 'mcp:admin',
       defaultRequiresConfirmation: true,
-      outputTemplate: WIDGET_URIS.adminConsole,
       inputSchema: {
         type: 'object',
         properties: {
@@ -504,7 +497,6 @@ export function buildAdminTools(deps: AdminToolDeps): McpToolDefinition[] {
       description: 'Approve and execute (or cancel) a pending sensitive tool confirmation challenge.',
       domain: 'admin',
       requiredScope: 'mcp:admin',
-      outputTemplate: WIDGET_URIS.adminConsole,
       inputSchema: {
         type: 'object',
         properties: {

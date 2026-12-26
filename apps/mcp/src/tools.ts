@@ -19,7 +19,6 @@ import {
   type McpToolPolicy,
   type McpToolResult
 } from './types.js';
-import { WIDGET_URIS } from './widgets.js';
 
 export async function getToolPolicies(db: McpDb): Promise<Map<string, McpToolPolicy>> {
   const res = await db.query<Record<string, unknown>>('SELECT * FROM qke_mcp_tool_policies');
@@ -191,16 +190,6 @@ export function describeToolForProtocol(tool: McpToolDefinition, policy?: McpToo
       destructiveHint: Boolean(tool.destructive),
       openWorldHint: false
     },
-    ...(tool.outputTemplate
-      ? {
-          _meta: {
-            'openai/outputTemplate': tool.outputTemplate,
-            'openai/widgetAccessible': true,
-            'openai/toolInvocation/invoking': `${tool.titleAr}…`,
-            'openai/toolInvocation/invoked': tool.title
-          }
-        }
-      : {})
   };
 }
 
@@ -344,7 +333,6 @@ export async function invokeMcpTool(
             toolName: tool.name,
             preview
           },
-          _meta: { 'openai/outputTemplate': WIDGET_URIS.adminConsole }
         };
       }
 
@@ -393,14 +381,7 @@ export async function invokeMcpTool(
     return {
       content: [{ type: 'text', text: result.text }],
       structuredContent: result.data,
-      ...(tool.outputTemplate || result.meta
-        ? {
-            _meta: {
-              ...(tool.outputTemplate ? { 'openai/outputTemplate': tool.outputTemplate } : {}),
-              ...(result.meta ?? {})
-            }
-          }
-        : {})
+      ...(result.meta ? { _meta: result.meta } : {})
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Tool execution failed.';

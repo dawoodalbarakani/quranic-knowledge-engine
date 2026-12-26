@@ -21,7 +21,6 @@ import {
   type McpDb,
   type McpPrincipal
 } from './types.js';
-import { WIDGET_RESOURCES, renderWidgetHtml } from './widgets.js';
 
 interface JsonRpcRequest {
   jsonrpc?: string;
@@ -121,7 +120,7 @@ export async function handleJsonRpcMessage(
     case 'resources/list':
       return {
         response: jsonRpcResult(id, {
-          resources: [...WIDGET_RESOURCES, ...PLUGIN_RESOURCES]
+          resources: [...PLUGIN_RESOURCES]
         })
       };
 
@@ -141,14 +140,6 @@ export async function handleJsonRpcMessage(
 
     case 'resources/read': {
       const uri = typeof params.uri === 'string' ? params.uri : '';
-      const widgetHtml = renderWidgetHtml(uri);
-      if (widgetHtml) {
-        return {
-          response: jsonRpcResult(id, {
-            contents: [{ uri, mimeType: 'text/html+skybridge', text: widgetHtml }]
-          })
-        };
-      }
       const pluginRes = readPluginResource(uri, publicBaseUrl);
       if (pluginRes) {
         return {
