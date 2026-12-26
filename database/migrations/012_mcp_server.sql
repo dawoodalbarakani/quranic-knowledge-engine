@@ -18,7 +18,7 @@ ON CONFLICT (role_id, permission_id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS qke_mcp_api_keys (
   id TEXT PRIMARY KEY,
   label TEXT NOT NULL,
-  owner_user_id TEXT NOT NULL REFERENCES qke_users(id) ON DELETE CASCADE,
+  owner_user_id UUID NOT NULL REFERENCES qke_users(id) ON DELETE CASCADE,
   key_prefix TEXT NOT NULL,
   key_sha256 TEXT NOT NULL UNIQUE,
   token_kind TEXT NOT NULL DEFAULT 'api_key' CHECK (token_kind IN ('api_key', 'bearer_pat')),
@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS qke_mcp_oauth_clients (
 CREATE TABLE IF NOT EXISTS qke_mcp_oauth_codes (
   code_sha256 TEXT PRIMARY KEY,
   client_id TEXT NOT NULL,
-  user_id TEXT NOT NULL REFERENCES qke_users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES qke_users(id) ON DELETE CASCADE,
   redirect_uri TEXT NOT NULL,
   scopes_json TEXT NOT NULL DEFAULT '[]',
   resource TEXT,
@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS qke_mcp_oauth_tokens (
   token_type TEXT NOT NULL CHECK (token_type IN ('access', 'refresh')),
   token_sha256 TEXT NOT NULL UNIQUE,
   client_id TEXT NOT NULL,
-  user_id TEXT REFERENCES qke_users(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES qke_users(id) ON DELETE CASCADE,
   scopes_json TEXT NOT NULL DEFAULT '[]',
   resource TEXT,
   expires_at TEXT NOT NULL,
