@@ -7,5 +7,6 @@ export * from './confirmations.js';
 export * from './widgets.js';
 export * from './plugin.js';
 export * from './tools.js';
+export * from './database-ops.js';
 export * from './server.js';
 export * from './db.js';

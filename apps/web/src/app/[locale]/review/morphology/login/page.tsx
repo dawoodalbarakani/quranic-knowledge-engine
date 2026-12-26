@@ -16,8 +16,15 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return { title: locale === 'ar' ? 'تسجيل دخول المراجع' : 'Reviewer sign in' };
 }
 
-export default async function ReviewerLoginPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function ReviewerLoginPage({
+  params,
+  searchParams
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ next?: string }>;
+}) {
   const { locale } = await params;
+  const { next } = await searchParams;
   const ar = locale === 'ar';
   const existingToken = (await cookies()).get(SESSION_COOKIE)?.value;
   if (existingToken) {
@@ -33,7 +40,11 @@ export default async function ReviewerLoginPage({ params }: { params: Promise<{ 
       alreadyAuthenticated = false;
     }
     if (alreadyAuthenticated) {
-      redirect(`/${locale}/review/morphology`);
+      const safeNext =
+        typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\')
+          ? next
+          : `/${locale}/review/morphology`;
+      redirect(safeNext);
     }
   }
   let initialNeedsSetup = false;

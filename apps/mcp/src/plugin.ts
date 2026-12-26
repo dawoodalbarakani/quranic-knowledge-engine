@@ -86,6 +86,25 @@ description: Administer Midad MCP credentials, OAuth clients, tool policies, use
 3. All destructive or privileged tools (\`users_update_status_or_roles\`, \`mcp_update_tool_policy\`, \`mcp_manage_credential\`, \`imports_reindex_search\`, etc.) first return a dry-run preview and \`confirmationToken\`. Present the preview clearly before re-invoking with confirmation.
 4. Audit changes and anomalies using \`audit_query_logs\`—sensitive tokens and passwords are always redacted.
 `
+  },
+  {
+    id: 'db-admin-ops',
+    name: 'db-admin-ops',
+    titleAr: 'مهارة إدارة وصيانة قاعدة البيانات',
+    titleEn: 'Database Administration & Safe SQL',
+    description: 'Inspect schema health, browse tables, run read-only diagnostics, and execute guarded maintenance.',
+    markdown: `---
+name: db-admin-ops
+description: Inspect Midad SQLite/PostgreSQL schema health, analyze tables, run read-only queries, and request confirmed maintenance.
+---
+
+# Database Administration & Safe SQL
+
+1. Begin with \`db_overview\` and \`db_list_tables\` to understand the active driver, storage metrics, migrations, and row counts.
+2. Inspect schemas, foreign keys, and redacted sample rows with \`db_inspect_table\` before writing any SQL.
+3. Prefer \`db_query_readonly\` (\`SELECT\` / \`WITH\` / \`EXPLAIN\`) for diagnostics; secret hashes are always redacted.
+4. \`db_execute_write\` and \`db_maintenance\` require \`db:admin\` and return a two-step \`confirmationToken\`; DDL and immutable audit log edits are strictly blocked.
+`
   }
 ];
 
@@ -188,6 +207,11 @@ export const MCP_PROMPTS: McpPromptDefinition[] = [
     name: 'admin_governance_checklist',
     description: 'Run a full health, corpus, tool policy, and audit log diagnostic check.',
     arguments: []
+  },
+  {
+    name: 'database_health_audit',
+    description: 'Inspect active database driver, storage size, schema tables, and key row counts without mutations.',
+    arguments: [{ name: 'domain', description: 'Optional domain filter (quran, morphology, collections, auth_rbac, mcp_ops)', required: false }]
   }
 ];
 
@@ -230,6 +254,16 @@ export function getPromptMessages(name: string, args: Record<string, string>) {
           content: {
             type: 'text',
             text: 'Run mcp_status, quran_corpus_stats, mcp_list_tools_policy, mcp_list_confirmations, and audit_query_logs (limit 20) to produce a concise operational health report.'
+          }
+        }
+      ];
+    case 'database_health_audit':
+      return [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: `Run db_overview and db_list_tables${args.domain ? ` filtered by domain "${args.domain}"` : ''}, then summarize storage health, applied migrations, and any stale or abnormal table counts.`
           }
         }
       ];

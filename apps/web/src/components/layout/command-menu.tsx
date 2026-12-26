@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import {
   BookOpenText,
   ClipboardCheck,
+  Database,
   Languages,
   LayoutGrid,
   LogIn,
@@ -100,6 +101,11 @@ export function CommandMenu({
       href: '/admin/mcp',
       label: ar ? 'خادم MCP والوكلاء' : 'MCP server & AI agents',
       icon: Plug
+    },
+    (perms.has('qke.mcp.manage') || perms.has('qke.users.manage')) && {
+      href: '/admin/database',
+      label: ar ? 'إدارة قاعدة البيانات' : 'Database management',
+      icon: Database
     },
     perms.has('qke.users.manage') && {
       href: '/admin/users',

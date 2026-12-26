@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   ALL_MCP_TOOLS,
+  analyzeOAuthConsentRequest,
   authenticateMcpRequest,
   buildDownloadablePluginBundle,
   computePkceS256,
@@ -15,9 +16,11 @@ import {
   createStandaloneDb,
   exchangeAuthorizationCode,
   getAuthorizationServerMetadata,
+  getOAuthClient,
   getProtectedResourceMetadata,
   handleJsonRpcMessage,
   handleMcpHttpRequest,
+  handleOAuthIntrospectRequest,
   hashPassword,
   introspectOAuthToken,
   issueClientCredentialsToken,
@@ -239,8 +242,8 @@ test('MCP supports API keys, Bearer PATs, scope enforcement, tool disabling, con
   assert.match(widgetRead.response?.result?.contents?.[0]?.text ?? '', /window\.openai/);
 
   const bundle = buildDownloadablePluginBundle('https://midad.example');
-  assert.equal(bundle.skills.length, 4);
-  assert.ok(ALL_MCP_TOOLS.length >= 30);
+  assert.equal(bundle.skills.length, 5);
+  assert.ok(ALL_MCP_TOOLS.length >= 36);
 });
 
 test('OAuth 2.1 full lifecycle: metadata, DCR, PKCE S256, refresh rotation, reuse detection, client_credentials, revoke', async (t) => {
@@ -323,6 +326,87 @@ test('OAuth 2.1 full lifecycle: metadata, DCR, PKCE S256, refresh rotation, reus
     requestedScope: 'quran:read'
   });
   assert.equal((await introspectOAuthToken(db, svcTok.access_token)).active, true);
+
+  // Confidential client can introspect via RFC 7662 client_id + client_secret
+  const introspectRes = await handleOAuthIntrospectRequest(
+    db,
+    new Request('https://midad.example/oauth/introspect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        token: svcTok.access_token,
+        client_id: svc.client_id,
+        client_secret: svc.client_secret
+      }).toString()
+    })
+  );
+  assert.equal(introspectRes.status, 200);
+  const introspectJson = await introspectRes.json();
+  assert.equal(introspectJson.active, true);
+
   await revokeOAuthToken(db, svcTok.access_token);
   assert.equal((await introspectOAuthToken(db, svcTok.access_token)).active, false);
+});
+
+test('OAuth consent security warning analyzer & RFC 7591 DCR validation', async (t) => {
+  const { db, dir } = createTempMcpDb();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  // Reject unsafe javascript: client_uri in DCR
+  await assert.rejects(() =>
+    registerDynamicClient(db, {
+      client_name: 'Unsafe Client',
+      redirect_uris: ['https://example.com/cb'],
+      client_uri: 'javascript:alert(1)'
+    })
+  );
+
+  // Register confidential DCR client requesting clamped admin scope + safe scopes
+  const dcrConf = await registerDynamicClient(db, {
+    client_name: 'Local Sandbox DCR',
+    redirect_uris: ['http://localhost:8080/callback'],
+    token_endpoint_auth_method: 'client_secret_post',
+    grant_types: ['authorization_code', 'refresh_token', 'client_credentials'],
+    response_types: ['code'],
+    client_uri: 'https://sandbox.example',
+    scope: 'quran:read search:read mcp:admin'
+  });
+  assert.ok(dcrConf.client_secret?.startsWith('midad_cs_'));
+  assert.deepEqual(dcrConf.clamped_scopes, ['mcp:admin']);
+
+  const dcrRecord = await getOAuthClient(db, dcrConf.client_id);
+  assert.ok(dcrRecord);
+
+  // Analyze consent for DCR + localhost redirect + clamped scope
+  const dcrAnalysis = analyzeOAuthConsentRequest({
+    client: dcrRecord,
+    userPermissions: ['qke.mcp.manage'],
+    requestedScopeString: 'quran:read search:read mcp:admin',
+    redirectUri: 'http://localhost:8080/callback'
+  });
+  const dcrCodes = dcrAnalysis.warnings.map((w) => w.code);
+  assert.ok(dcrCodes.includes('unverified_dcr'));
+  assert.ok(dcrCodes.includes('non_https_redirect'));
+  assert.ok(dcrCodes.includes('scope_clamped'));
+
+  // Analyze consent for Admin-registered client with elevated admin scopes
+  const adminClient = await createOAuthClient(db, {
+    clientName: 'Admin Ops Client',
+    clientType: 'public',
+    redirectUris: ['https://chatgpt.com/connector_platform_oauth_redirect'],
+    allowedScopes: ['quran:read', 'users:manage', 'mcp:admin'],
+    registrationSource: 'admin'
+  });
+  const adminRecord = await getOAuthClient(db, adminClient.client_id);
+  assert.ok(adminRecord);
+
+  const adminAnalysis = analyzeOAuthConsentRequest({
+    client: adminRecord,
+    userPermissions: ['qke.users.manage', 'qke.mcp.manage'],
+    requestedScopeString: 'quran:read users:manage mcp:admin',
+    redirectUri: 'https://chatgpt.com/connector_platform_oauth_redirect'
+  });
+  assert.ok(adminAnalysis.warnings.some((w) => w.code === 'elevated_scopes' && w.severity === 'high'));
+  assert.equal(adminAnalysis.availableScopes.find((s) => s.scope === 'mcp:admin')?.elevated, true);
+  assert.equal(adminAnalysis.availableScopes.find((s) => s.scope === 'quran:read')?.elevated, false);
 });

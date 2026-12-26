@@ -8,6 +8,7 @@ import {
 import { hashPassword } from './crypto.js';
 import { loadUserWithRbac } from './auth.js';
 import { DATA_AND_GOVERNANCE_TOOLS } from './tools-data.js';
+import { DATABASE_ADMIN_TOOLS } from './tools-database.js';
 import { buildAdminTools } from './tools-admin.js';
 import {
   SCOPE_INFO,
@@ -153,7 +154,7 @@ const ADMIN_TOOLS = buildAdminTools({
   executeConfirmedRecord
 });
 
-export const ALL_MCP_TOOLS: McpToolDefinition[] = [...DATA_AND_GOVERNANCE_TOOLS, ...ADMIN_TOOLS];
+export const ALL_MCP_TOOLS: McpToolDefinition[] = [...DATA_AND_GOVERNANCE_TOOLS, ...DATABASE_ADMIN_TOOLS, ...ADMIN_TOOLS];
 
 export function findTool(name: string): McpToolDefinition | undefined {
   return ALL_MCP_TOOLS.find((t) => t.name === name);
@@ -266,7 +267,8 @@ export async function invokeMcpTool(
     principal.permissions.includes(reqPerm) ||
     (tool.requiredScope.startsWith('collections:') && principal.permissions.includes('qke.quran.import')) ||
     (tool.requiredScope === 'audit:read' && principal.permissions.includes('qke.users.manage')) ||
-    (tool.requiredScope === 'mcp:admin' && principal.permissions.includes('qke.users.manage'));
+    ((tool.requiredScope === 'mcp:admin' || tool.requiredScope === 'db:read' || tool.requiredScope === 'db:admin') &&
+      principal.permissions.includes('qke.users.manage'));
 
   if (!hasScope || !hasPerm) {
     await recordAuditLog(db, {

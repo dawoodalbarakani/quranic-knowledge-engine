@@ -1,0 +1,103 @@
+name: qke-coolify
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-qke}
+      POSTGRES_USER: ${POSTGRES_USER:-qke}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - qke_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-qke} -d ${POSTGRES_DB:-qke}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - qke_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      DATABASE_DRIVER: postgres
+      DATABASE_URL: postgres://${POSTGRES_USER:-qke}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-qke}
+      REDIS_URL: redis://redis:6379
+      MIGRATE_ON_BOOT: "true"
+      APP_URL: ${APP_URL:-}
+      QKE_MCP_PUBLIC_URL: ${QKE_MCP_PUBLIC_URL:-${APP_URL:-}}
+      QKE_MCP_TOKEN_PEPPER: ${QKE_MCP_TOKEN_PEPPER:?QKE_MCP_TOKEN_PEPPER is required}
+      QKE_MCP_ENABLE_DCR: ${QKE_MCP_ENABLE_DCR:-true}
+      QKE_MCP_ENABLE_CIMD: ${QKE_MCP_ENABLE_CIMD:-true}
+      QKE_REVIEWER_EMAIL: ${QKE_REVIEWER_EMAIL:-}
+      QKE_REVIEWER_NAME: ${QKE_REVIEWER_NAME:-Administrator}
+      QKE_REVIEWER_PASSWORD: ${QKE_REVIEWER_PASSWORD:-}
+      QKE_REVIEWER_ROLE: ${QKE_REVIEWER_ROLE:-qke_administrator}
+    volumes:
+      - qke_appdata:/app/apps/web/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/v1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 25s
+
+  mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["node", "/app/apps/mcp/dist/cli.js", "--http"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    expose:
+      - "3100"
+    environment:
+      NODE_ENV: production
+      QKE_MCP_PORT: "3100"
+      DATABASE_DRIVER: postgres
+      DATABASE_URL: postgres://${POSTGRES_USER:-qke}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-qke}
+      MIGRATE_ON_BOOT: "false"
+      APP_URL: ${APP_URL:-}
+      QKE_MCP_PUBLIC_URL: ${QKE_MCP_PUBLIC_URL:-${APP_URL:-}}
+      QKE_MCP_TOKEN_PEPPER: ${QKE_MCP_TOKEN_PEPPER:?QKE_MCP_TOKEN_PEPPER is required}
+      QKE_MCP_ENABLE_DCR: ${QKE_MCP_ENABLE_DCR:-true}
+      QKE_MCP_ENABLE_CIMD: ${QKE_MCP_ENABLE_CIMD:-true}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+volumes:
+  qke_pgdata:
+  qke_redisdata:
+  qke_appdata:

@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Database,
   Languages,
   LayoutGrid,
   Moon,
@@ -63,6 +64,7 @@ function routeTitle(pathname: string, ar: boolean): string {
   if (pathname.startsWith('/admin/collections')) return ar ? 'إدارة الأنماط' : 'Manage Patterns';
   if (pathname.startsWith('/admin/imports')) return ar ? 'استيراد المصحف' : 'Quran Imports';
   if (pathname.startsWith('/admin/mcp')) return ar ? 'خادم MCP' : 'MCP Server';
+  if (pathname.startsWith('/admin/database')) return ar ? 'قاعدة البيانات' : 'Database';
   if (pathname.startsWith('/admin/users')) return ar ? 'المستخدمون والأدوار' : 'Users & Roles';
   if (pathname.startsWith('/words')) return ar ? 'تحليل الكلمة' : 'Word Analysis';
   if (pathname.startsWith('/roots')) return ar ? 'استكشاف الجذر' : 'Root Explorer';
@@ -157,6 +159,12 @@ export function CloudShell({
         permission: 'qke.mcp.manage'
       },
       {
+        href: '/admin/database',
+        label: ar ? 'قاعدة البيانات' : 'Database',
+        icon: Database,
+        permission: 'qke.mcp.manage'
+      },
+      {
         href: '/admin/users',
         label: ar ? 'المستخدمون والأدوار' : 'Users & roles',
         icon: Users,
@@ -167,7 +175,7 @@ export function CloudShell({
       if (item.href === '/admin/collections') {
         return perms.has('qke.quran.import') || perms.has('qke.morphology.review.decide');
       }
-      if (item.href === '/admin/mcp') {
+      if (item.href === '/admin/mcp' || item.href === '/admin/database') {
         return perms.has('qke.mcp.manage') || perms.has('qke.users.manage');
       }
       return !item.permission || perms.has(item.permission);

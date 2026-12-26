@@ -35,7 +35,9 @@ export const ALL_MCP_SCOPES = [
   'quran:import',
   'users:manage',
   'mcp:admin',
-  'audit:read'
+  'audit:read',
+  'db:read',
+  'db:admin'
 ] as const;
 
 export type McpScope = (typeof ALL_MCP_SCOPES)[number];
@@ -104,6 +106,18 @@ export const SCOPE_INFO: Record<McpScope, { labelEn: string; labelAr: string; pe
     labelAr: 'قراءة سجل التدقيق غير القابل للتعديل',
     permission: 'qke.audit.read',
     admin: true
+  },
+  'db:read': {
+    labelEn: 'Inspect database health, tables, schemas, and run read-only SQL',
+    labelAr: 'فحص صحة قاعدة البيانات والجداول والمخطط وتشغيل استعلامات القراءة',
+    permission: 'qke.mcp.manage',
+    admin: true
+  },
+  'db:admin': {
+    labelEn: 'Run guarded database writes, maintenance, vacuum, and session pruning',
+    labelAr: 'تنفيذ تعديلات قاعدة البيانات المحمية والصيانة وتنظيف الجلسات',
+    permission: 'qke.mcp.manage',
+    admin: true
   }
 };
 
@@ -136,7 +150,9 @@ export function permissionsToScopes(permissions: string[]): McpScope[] {
     if (perms.has(reqPerm)) scopes.add(scope);
     if ((scope === 'collections:write' || scope === 'collections:admin') && isImportAdmin) scopes.add(scope);
     if (scope === 'audit:read' && isAdmin) scopes.add(scope);
-    if (scope === 'mcp:admin' && perms.has('qke.users.manage')) scopes.add(scope);
+    if ((scope === 'mcp:admin' || scope === 'db:read' || scope === 'db:admin') && perms.has('qke.users.manage')) {
+      scopes.add(scope);
+    }
   }
   return [...scopes];
 }
@@ -161,6 +177,7 @@ export type ToolDomain =
   | 'morphology'
   | 'bookmarks'
   | 'imports'
+  | 'database'
   | 'admin';
 
 export interface McpToolPolicy {

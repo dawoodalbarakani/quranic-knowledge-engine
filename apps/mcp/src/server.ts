@@ -1,9 +1,10 @@
 import { authenticateMcpRequest } from './auth.js';
-import { newId } from './crypto.js';
+import { hashSecret, newId, timingSafeEqualStr } from './crypto.js';
 import {
   extractBasicClientCredentials,
   exchangeAuthorizationCode,
   getAuthorizationServerMetadata,
+  getOAuthClient,
   getProtectedResourceMetadata,
   getPublicBaseUrl,
   introspectOAuthToken,
@@ -447,25 +448,56 @@ export async function handleOAuthRevokeRequest(db: McpDb, request: Request): Pro
 export async function handleOAuthIntrospectRequest(db: McpDb, request: Request): Promise<Response> {
   const cors = buildMcpCorsHeaders(request);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-  const principal = await authenticateMcpRequest(db, request);
-  if (!principal) {
+
+  const ct = request.headers.get('content-type') ?? '';
+  let token = '';
+  let bodyClientId = '';
+  let bodyClientSecret = '';
+  if (ct.includes('application/x-www-form-urlencoded')) {
+    const fd = new URLSearchParams(await request.text());
+    token = fd.get('token') ?? '';
+    bodyClientId = fd.get('client_id') ?? '';
+    bodyClientSecret = fd.get('client_secret') ?? '';
+  } else {
+    try {
+      const parsed = (await request.json()) as Record<string, unknown>;
+      token = String(parsed.token ?? '');
+      bodyClientId = String(parsed.client_id ?? '');
+      bodyClientSecret = String(parsed.client_secret ?? '');
+    } catch {
+      token = '';
+    }
+  }
+
+  let authorized = false;
+  const basic = extractBasicClientCredentials(request);
+  const clientId = basic.clientId || bodyClientId;
+  const clientSecret = basic.clientSecret || bodyClientSecret;
+  if (clientId && clientSecret) {
+    const client = await getOAuthClient(db, clientId);
+    if (
+      client &&
+      client.status === 'active' &&
+      client.client_type === 'confidential' &&
+      client.client_secret_sha256 &&
+      timingSafeEqualStr(hashSecret(clientSecret), client.client_secret_sha256)
+    ) {
+      authorized = true;
+    }
+  }
+
+  if (!authorized) {
+    const principal = await authenticateMcpRequest(db, request);
+    if (principal) authorized = true;
+  }
+
+  if (!authorized) {
     return new Response(JSON.stringify({ error: 'unauthorized' }), {
       status: 401,
       headers: { ...cors, 'Content-Type': 'application/json' }
     });
   }
-  const ct = request.headers.get('content-type') ?? '';
-  let token = '';
-  if (ct.includes('application/x-www-form-urlencoded')) {
-    token = new URLSearchParams(await request.text()).get('token') ?? '';
-  } else {
-    try {
-      const parsed = (await request.json()) as { token?: string };
-      token = String(parsed.token ?? '');
-    } catch {
-      token = '';
-    }
-  }
+
   const info = await introspectOAuthToken(db, token);
   return new Response(JSON.stringify(info), {
     status: 200,

@@ -36,14 +36,32 @@ export function resolveDbDriver(env: NodeJS.ProcessEnv = process.env): McpDbDriv
   return 'sqlite';
 }
 
-function resolveSqlitePath(env: NodeJS.ProcessEnv = process.env): string {
+export function resolveSqlitePath(env: NodeJS.ProcessEnv = process.env): string {
   const configured = env.SQLITE_PATH?.trim();
-  if (configured) return configured;
   const cwd = process.cwd();
   const repoRoot =
     cwd.endsWith(path.join('apps', 'mcp')) || cwd.endsWith(path.join('apps', 'web'))
       ? path.resolve(cwd, '..', '..')
       : cwd;
+
+  if (configured) {
+    if (configured === ':memory:' || path.isAbsolute(configured)) {
+      return configured;
+    }
+    if (cwd.endsWith(path.join('apps', 'web'))) {
+      return path.resolve(cwd, configured);
+    }
+    const webScopedCandidate = path.resolve(repoRoot, 'apps', 'web', configured);
+    if (fs.existsSync(webScopedCandidate)) {
+      return webScopedCandidate;
+    }
+    return path.resolve(repoRoot, configured);
+  }
+
+  const webDefault = path.join(repoRoot, 'apps', 'web', 'data', 'qke-dev.sqlite');
+  if (fs.existsSync(webDefault)) {
+    return webDefault;
+  }
   return path.join(repoRoot, 'data', 'qke-dev.sqlite');
 }
 

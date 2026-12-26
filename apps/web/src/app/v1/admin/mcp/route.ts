@@ -2,24 +2,31 @@ import { NextResponse } from 'next/server';
 import {
   ALL_MCP_SCOPES,
   ALL_MCP_TOOLS,
+  MCP_PROMPTS,
+  SCOPE_INFO,
   buildDownloadablePluginBundle,
   cancelConfirmation,
   createApiKey,
   createOAuthClient,
+  describeToolForProtocol,
   executeConfirmedRecord,
   getPublicBaseUrl,
   getToolPolicies,
+  handleJsonRpcMessage,
   listApiKeys,
   listConfirmations,
   listOAuthClients,
   normalizeScopes,
+  permissionsToScopes,
   queryAuditLogs,
   recordAuditLog,
+  renderWidgetHtml,
   rotateOAuthClientSecret,
   updateApiKeyStatus,
   updateOAuthClient,
   updateToolPolicy,
-  type McpDb
+  type McpDb,
+  type McpPrincipal
 } from '@qke/mcp';
 import { authenticateBearer } from '@/lib/qke-auth';
 import { getDb } from '@/lib/qke-db';
@@ -56,6 +63,7 @@ export async function GET(request: Request) {
 
     const tools = ALL_MCP_TOOLS.map((t) => {
       const p = policies.get(t.name);
+      const described = describeToolForProtocol(t, p);
       return {
         name: t.name,
         title: t.title,
@@ -66,6 +74,7 @@ export async function GET(request: Request) {
         readOnly: Boolean(t.readOnly),
         destructive: Boolean(t.destructive),
         outputTemplate: t.outputTemplate ?? null,
+        inputSchema: described.inputSchema,
         enabled: p ? p.enabled : true,
         requiresConfirmation: p ? p.requiresConfirmation : Boolean(t.defaultRequiresConfirmation),
         rateLimitPerMin: p ? p.rateLimitPerMin : (t.defaultRateLimitPerMin ?? 60)
@@ -78,6 +87,8 @@ export async function GET(request: Request) {
         baseUrl,
         driver: db.driver,
         supportedScopes: [...ALL_MCP_SCOPES],
+        scopeCatalog: SCOPE_INFO,
+        prompts: MCP_PROMPTS,
         discovery: {
           protectedResource: `${baseUrl}/.well-known/oauth-protected-resource`,
           authorizationServer: `${baseUrl}/.well-known/oauth-authorization-server`,
@@ -285,6 +296,80 @@ export async function POST(request: Request) {
       }
       return NextResponse.json({ error: 'Invalid decision.' }, { status: 400 });
     }
+
+    if (action === 'sandbox_rpc') {
+      const method = String(body.method ?? '').trim();
+      const allowedMethods = new Set([
+        'initialize',
+        'ping',
+        'tools/list',
+        'tools/call',
+        'resources/list',
+        'resources/templates/list',
+        'resources/read',
+        'prompts/list',
+        'prompts/get'
+      ]);
+      if (!allowedMethods.has(method)) {
+        return NextResponse.json({ error: `Unsupported sandbox JSON-RPC method: ${method}` }, { status: 400 });
+      }
+      const rpcParams =
+        body.params && typeof body.params === 'object' && !Array.isArray(body.params)
+          ? (body.params as Record<string, unknown>)
+          : {};
+      const allUserScopes = permissionsToScopes(reviewer.permissions);
+      const simScopeRaw = body.simulatedScopes ?? body.scopeOverride;
+      const requestedSimScopes = Array.isArray(simScopeRaw)
+        ? normalizeScopes(simScopeRaw, [])
+        : null;
+      const effectiveScopes = requestedSimScopes
+        ? requestedSimScopes.filter((s) => allUserScopes.includes(s))
+        : allUserScopes;
+
+      const principal: McpPrincipal = {
+        userId: reviewer.id,
+        email: reviewer.email,
+        displayName: reviewer.displayName,
+        roles: reviewer.roles,
+        permissions: reviewer.permissions,
+        scopes: effectiveScopes.length > 0 ? effectiveScopes : ['quran:read'],
+        authMethod: 'session_bearer',
+        credentialId: 'sandbox:admin',
+        clientName: 'Admin Sandbox'
+      };
+
+      const rpcId = typeof body.id === 'number' || typeof body.id === 'string' ? body.id : 1;
+      const requestEnvelope = {
+        jsonrpc: '2.0',
+        id: rpcId,
+        method,
+        params: rpcParams
+      };
+
+      const started = Date.now();
+      const out = await handleJsonRpcMessage(db, principal, requestEnvelope, baseUrl);
+      const durationMs = Date.now() - started;
+
+      let widgetHtml: string | null = null;
+      if (method === 'tools/call' && rpcParams.name) {
+        const tool = ALL_MCP_TOOLS.find((t) => t.name === rpcParams.name);
+        if (tool?.outputTemplate) {
+          widgetHtml = renderWidgetHtml(tool.outputTemplate);
+        }
+      }
+
+      return NextResponse.json({
+        ok: true,
+        durationMs,
+        effectiveScopes: principal.scopes,
+        sessionId: out.sessionId ?? null,
+        request: requestEnvelope,
+        response: out.response,
+        rpc: out.response,
+        widgetHtml
+      });
+    }
+
 
     return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
   } catch (err) {

@@ -6,7 +6,6 @@ import {
   normalizeScopes,
   permissionsToScopes,
   recordAuditLog,
-  renderOAuthConsentHtml,
   resolveOrFetchClient,
   timingSafeEqualStr,
   type McpDb
@@ -20,15 +19,29 @@ export const runtime = 'nodejs';
 
 const CONSENT_CSRF_COOKIE = 'qke_oauth_consent_csrf';
 
+function getExternalOrigin(request: Request): string {
+  const fwdHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = fwdHost || request.headers.get('host')?.trim();
+  const fwdProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  if (host) {
+    const proto = fwdProto || (isSecureCookieContext(request) ? 'https' : 'http');
+    return `${proto}://${host}`;
+  }
+  return new URL(request.url).origin;
+}
+
 function buildCsrfCookie(value: string, request: Request, maxAge = 600): string {
   const parts = [
     `${CONSENT_CSRF_COOKIE}=${encodeURIComponent(value)}`,
-    'Path=/oauth/authorize',
+    'Path=/oauth',
     `Max-Age=${maxAge}`,
     'HttpOnly'
   ];
+  if (maxAge <= 0) {
+    parts.push('Expires=Thu, 01 Jan 1970 00:00:00 GMT');
+  }
   if (isSecureCookieContext(request)) {
-    parts.push('Secure', 'SameSite=None');
+    parts.push('Secure', 'SameSite=None', 'Partitioned');
   } else {
     parts.push('SameSite=Lax');
   }
@@ -45,74 +58,52 @@ function appendRedirectParams(redirectUri: string, params: Record<string, string
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  const externalOrigin = getExternalOrigin(request);
   const clientId = url.searchParams.get('client_id')?.trim() ?? '';
   const redirectUri = url.searchParams.get('redirect_uri')?.trim() ?? '';
   const responseType = url.searchParams.get('response_type')?.trim() ?? '';
-  const scopeParam = url.searchParams.get('scope')?.trim() ?? '';
-  const state = url.searchParams.get('state')?.trim() ?? '';
-  const resource = url.searchParams.get('resource')?.trim() ?? '';
   const codeChallenge = url.searchParams.get('code_challenge')?.trim() ?? '';
   const codeChallengeMethod = url.searchParams.get('code_challenge_method')?.trim() ?? '';
 
   if (responseType !== 'code' || !clientId || !redirectUri) {
-    return NextResponse.json({ error: 'invalid_request', error_description: 'response_type=code, client_id, and redirect_uri are required.' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'invalid_request', error_description: 'response_type=code, client_id, and redirect_uri are required.' },
+      { status: 400 }
+    );
   }
   if (codeChallengeMethod !== 'S256' || codeChallenge.length < 43) {
-    return NextResponse.json({ error: 'invalid_request', error_description: 'PKCE S256 code_challenge is required.' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'invalid_request', error_description: 'PKCE S256 code_challenge is required.' },
+      { status: 400 }
+    );
   }
 
   const db = getDb() as unknown as McpDb;
   const client = await resolveOrFetchClient(db, clientId);
   if (!client || client.status !== 'active') {
-    return NextResponse.json({ error: 'invalid_client', error_description: 'Unknown or disabled OAuth client.' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'invalid_client', error_description: 'Unknown or disabled OAuth client.' },
+      { status: 400 }
+    );
   }
   if (!client.redirect_uris.includes(redirectUri)) {
-    return NextResponse.json({ error: 'invalid_redirect_uri', error_description: 'redirect_uri is not registered for this client.' }, { status: 400 });
-  }
-
-  const user = await getCurrentUser();
-  if (!user) {
-    const returnTo = encodeURIComponent(`/oauth/authorize${url.search}`);
-    return NextResponse.redirect(new URL(`/ar/review/morphology/login?next=${returnTo}`, url.origin));
-  }
-
-  const userScopes = new Set(permissionsToScopes(user.permissions));
-  const clientScopes = new Set(client.allowed_scopes);
-  const requested = normalizeScopes(scopeParam || client.allowed_scopes, client.allowed_scopes);
-  const grantedScopes = requested.filter((s) => userScopes.has(s) && clientScopes.has(s));
-  const finalScopes = grantedScopes.length > 0 ? grantedScopes : ['quran:read' as const];
-
-  const csrfToken = crypto.randomBytes(24).toString('base64url');
-  let redirectHost = redirectUri;
-  try {
-    redirectHost = new URL(redirectUri).host || new URL(redirectUri).protocol;
-  } catch {
-    // keep raw
+    return NextResponse.json(
+      { error: 'invalid_redirect_uri', error_description: 'redirect_uri is not registered for this client.' },
+      { status: 400 }
+    );
   }
 
   const locale = url.searchParams.get('lang') === 'en' ? 'en' : 'ar';
-  const html = renderOAuthConsentHtml({
-    locale,
-    clientName: client.client_name,
-    redirectHost,
-    userEmail: user.email,
-    scopes: finalScopes,
-    csrfToken,
-    hiddenFields: {
-      client_id: client.client_id,
-      redirect_uri: redirectUri,
-      scope: finalScopes.join(' '),
-      state,
-      resource,
-      code_challenge: codeChallenge,
-      code_challenge_method: 'S256'
-    }
-  });
+  const user = await getCurrentUser();
+  if (!user) {
+    const returnTo = encodeURIComponent(`/oauth/authorize${url.search}`);
+    return NextResponse.redirect(new URL(`/${locale}/review/morphology/login?next=${returnTo}`, externalOrigin));
+  }
 
-  const response = new NextResponse(html, {
-    status: 200,
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
-  });
+  const csrfToken = crypto.randomBytes(24).toString('base64url');
+  const consentUrl = new URL(`/oauth/consent${url.search}`, externalOrigin);
+  const response = NextResponse.redirect(consentUrl, { status: 302 });
+  response.headers.set('Cache-Control', 'no-store');
   response.headers.append('Set-Cookie', buildCsrfCookie(csrfToken, request));
   return response;
 }
@@ -133,7 +124,6 @@ export async function POST(request: Request) {
   const decision = String(form.get('decision') ?? 'deny');
   const clientId = String(form.get('client_id') ?? '');
   const redirectUri = String(form.get('redirect_uri') ?? '');
-  const scopeStr = String(form.get('scope') ?? '');
   const state = String(form.get('state') ?? '');
   const resource = String(form.get('resource') ?? '');
   const codeChallenge = String(form.get('code_challenge') ?? '');
@@ -165,12 +155,42 @@ export async function POST(request: Request) {
 
   const userScopes = new Set(permissionsToScopes(user.permissions));
   const clientScopes = new Set(client.allowed_scopes);
-  const finalScopes = normalizeScopes(scopeStr, ['quran:read']).filter((s) => userScopes.has(s) && clientScopes.has(s));
+
+  const selectionSubmitted = String(form.get('scope_selection_submitted') ?? '') === '1';
+  const submittedScopes = form.getAll('scopes').map((v) => String(v).trim()).filter(Boolean);
+  const scopeInput = selectionSubmitted
+    ? submittedScopes
+    : submittedScopes.length > 0
+      ? submittedScopes
+      : String(form.get('scope') ?? '');
+
+  const normalized = normalizeScopes(scopeInput, []);
+  const finalScopes = normalized.filter((s) => userScopes.has(s) && clientScopes.has(s));
+
+  if (finalScopes.length === 0) {
+    await recordAuditLog(db, {
+      actorUserId: user.id,
+      actorLabel: user.displayName,
+      authMethod: 'oauth2',
+      clientName: client.client_name,
+      toolName: 'oauth_authorize',
+      actionKind: 'oauth_consent',
+      outcome: 'denied',
+      errorMessage: 'No valid scopes selected.'
+    });
+    const noScopeRes = NextResponse.redirect(
+      appendRedirectParams(redirectUri, { error: 'access_denied', error_description: 'No scopes selected', state }),
+      { status: 302 }
+    );
+    noScopeRes.headers.append('Set-Cookie', buildCsrfCookie('', request, 0));
+    return noScopeRes;
+  }
+
   const code = await createAuthorizationCode(db, {
     clientId: client.client_id,
     userId: user.id,
     redirectUri,
-    scopes: finalScopes.length > 0 ? finalScopes : ['quran:read'],
+    scopes: finalScopes,
     resource: resource || null,
     codeChallenge,
     codeChallengeMethod: 'S256'

@@ -16,6 +16,7 @@ import {
   XCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { McpSandbox } from '@/components/admin/mcp-sandbox';
 import { PageHeader, StatStrip, StatusAlert } from '@/components/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -88,6 +89,11 @@ export interface McpToolRow {
   readOnly: boolean;
   destructive: boolean;
   outputTemplate: string | null;
+  inputSchema?: {
+    type?: string;
+    properties: Record<string, unknown>;
+    required?: string[];
+  };
   enabled: boolean;
   requiresConfirmation: boolean;
   rateLimitPerMin: number;
@@ -135,6 +141,8 @@ export interface McpAdminSnapshot {
   baseUrl: string;
   driver: string;
   supportedScopes: string[];
+  scopeCatalog?: Record<string, { labelEn: string; labelAr: string; permission?: string; admin?: boolean }>;
+  prompts?: Array<{ name: string; description?: string }>;
   discovery: {
     protectedResource: string;
     authorizationServer: string;
@@ -188,6 +196,7 @@ export function McpWorkbench({
 }) {
   const ar = locale === 'ar';
   const [data, setData] = useState<McpAdminSnapshot>(initialData);
+  const [activeTab, setActiveTab] = useState<string>('overview');
   const [busy, setBusy] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -416,7 +425,7 @@ export function McpWorkbench({
   }, [data.discovery, data.endpoint]);
 
   return (
-    <main className="container-shell space-y-6 py-6">
+    <main className="container-shell min-w-0 space-y-6 overflow-x-hidden py-6">
       <PageHeader
         title={ar ? 'إدارة خادم MCP وتكاملات الذكاء الاصطناعي' : 'MCP Server & AI Governance Console'}
         description={
@@ -452,22 +461,23 @@ export function McpWorkbench({
         ]}
       />
 
-      <Tabs defaultValue="overview" className="space-y-4">
-        <TabsList className="flex h-auto flex-wrap justify-start gap-1">
-          <TabsTrigger value="overview">{ar ? 'الاتصال السريع' : 'Quick connect'}</TabsTrigger>
-          <TabsTrigger value="keys">{ar ? 'المفاتيح والرموز' : 'API keys & PATs'}</TabsTrigger>
-          <TabsTrigger value="oauth">{ar ? 'عملاء OAuth 2.1' : 'OAuth 2.1 clients'}</TabsTrigger>
-          <TabsTrigger value="tools">{ar ? 'سجل الأدوات والسياسات' : 'Tools & policies'}</TabsTrigger>
-          <TabsTrigger value="confirmations">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4">
+        <TabsList className="flex w-full flex-wrap justify-start gap-1 p-1 group-data-[orientation=horizontal]/tabs:!h-auto">
+          <TabsTrigger className="flex-initial" value="overview">{ar ? 'الاتصال السريع' : 'Quick connect'}</TabsTrigger>
+          <TabsTrigger className="flex-initial" value="keys">{ar ? 'المفاتيح والرموز' : 'API keys & PATs'}</TabsTrigger>
+          <TabsTrigger className="flex-initial" value="oauth">{ar ? 'عملاء OAuth 2.1' : 'OAuth 2.1 clients'}</TabsTrigger>
+          <TabsTrigger className="flex-initial" value="tools">{ar ? 'سجل الأدوات والسياسات' : 'Tools & policies'}</TabsTrigger>
+          <TabsTrigger className="flex-initial" value="confirmations">
             {ar ? `التأكيدات (${formatNumber(pendingCount)})` : `Confirmations (${formatNumber(pendingCount)})`}
           </TabsTrigger>
-          <TabsTrigger value="audit">{ar ? 'سجل التدقيق' : 'Audit log'}</TabsTrigger>
-          <TabsTrigger value="plugin">{ar ? 'الإضافة والمهارات' : 'Plugin & skills'}</TabsTrigger>
+          <TabsTrigger className="flex-initial" value="audit">{ar ? 'سجل التدقيق' : 'Audit log'}</TabsTrigger>
+          <TabsTrigger className="flex-initial" value="sandbox">{ar ? 'منصة الاختبار التفاعلية' : 'Terminal sandbox'}</TabsTrigger>
+          <TabsTrigger className="flex-initial" value="plugin">{ar ? 'الإضافة والمهارات' : 'Plugin & skills'}</TabsTrigger>
         </TabsList>
 
         {/* Overview & Quick Connect */}
-        <TabsContent value="overview" className="space-y-4">
-          <Card>
+        <TabsContent value="overview" className="min-w-0 space-y-4">
+          <Card className="min-w-0">
             <CardHeader>
               <CardTitle className="text-base">{ar ? 'نقاط الاتصال والاكتشاف' : 'Endpoints & OAuth discovery'}</CardTitle>
               <CardDescription>
@@ -486,15 +496,15 @@ export function McpWorkbench({
               ].map((row) => (
                 <div
                   key={row.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/30 px-3 py-2"
+                  className="flex min-w-0 items-center justify-between gap-2 rounded-md border border-border bg-muted/30 px-3 py-2"
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="text-xs font-medium text-muted-foreground">{row.label}</div>
                     <div className="truncate font-mono text-xs text-foreground" dir="ltr">
                       {row.value}
                     </div>
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => copy(row.id, row.value)} className="h-7 gap-1.5 px-2 text-xs">
+                  <Button variant="ghost" size="sm" onClick={() => copy(row.id, row.value)} className="h-7 shrink-0 gap-1.5 px-2 text-xs">
                     {copiedId === row.id ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                     <span>{ar ? 'نسخ' : 'Copy'}</span>
                   </Button>
@@ -503,23 +513,23 @@ export function McpWorkbench({
             </CardContent>
           </Card>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid min-w-0 gap-4 md:grid-cols-2">
             {snippets.map((s) => (
-              <Card key={s.id}>
+              <Card key={s.id} className="min-w-0">
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="flex items-center gap-2 text-sm">
-                      <Terminal className="size-4 text-muted-foreground" />
-                      <span>{s.title}</span>
+                    <CardTitle className="flex min-w-0 items-center gap-2 text-sm">
+                      <Terminal className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{s.title}</span>
                     </CardTitle>
-                    <Button variant="outline" size="sm" onClick={() => copy(s.id, s.code)} className="h-7 gap-1 px-2 text-xs">
+                    <Button variant="outline" size="sm" onClick={() => copy(s.id, s.code)} className="h-7 shrink-0 gap-1 px-2 text-xs">
                       {copiedId === s.id ? <Check className="size-3" /> : <Copy className="size-3" />}
                       <span>{ar ? 'نسخ' : 'Copy'}</span>
                     </Button>
                   </div>
                 </CardHeader>
-                <CardContent>
-                  <pre className="max-h-48 overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed" dir="ltr">
+                <CardContent className="min-w-0">
+                  <pre className="max-h-48 max-w-full overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed" dir="ltr">
                     {s.code}
                   </pre>
                 </CardContent>
@@ -529,8 +539,8 @@ export function McpWorkbench({
         </TabsContent>
 
         {/* API Keys & Bearer PATs */}
-        <TabsContent value="keys" className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
+        <TabsContent value="keys" className="min-w-0 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
               {ar
                 ? 'أصدر مفاتيح API (رأس X-API-Key) أو رموز Bearer شخصية بنطاقات صلاحيات محددة.'
@@ -541,7 +551,7 @@ export function McpWorkbench({
               <span>{ar ? 'إصدار مفتاح / رمز' : 'Issue key / token'}</span>
             </Button>
           </div>
-          <Card>
+          <Card className="min-w-0 overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -598,6 +608,7 @@ export function McpWorkbench({
                               variant="ghost"
                               size="sm"
                               disabled={busy}
+                              aria-label={ar ? `إلغاء ${k.label}` : `Revoke ${k.label}`}
                               className="h-7 px-2 text-xs text-destructive"
                               onClick={async () => {
                                 const ok = await postAction({ action: 'set_api_key_status', id: k.id, status: 'revoked' });
@@ -618,8 +629,8 @@ export function McpWorkbench({
         </TabsContent>
 
         {/* OAuth 2.1 Clients */}
-        <TabsContent value="oauth" className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
+        <TabsContent value="oauth" className="min-w-0 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
               {ar
                 ? 'عملاء OAuth 2.1 المسجلون يدوياً أو عبر DCR / CIMD مع PKCE S256 وتدوير رموز التحديث.'
@@ -630,7 +641,7 @@ export function McpWorkbench({
               <span>{ar ? 'عميل OAuth جديد' : 'New OAuth client'}</span>
             </Button>
           </div>
-          <Card>
+          <Card className="min-w-0 overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -706,6 +717,7 @@ export function McpWorkbench({
                               variant="ghost"
                               size="sm"
                               disabled={busy}
+                              aria-label={ar ? `إلغاء ${c.client_name}` : `Revoke ${c.client_name}`}
                               className="h-7 px-2 text-xs text-destructive"
                               onClick={async () => {
                                 const ok = await postAction({ action: 'update_oauth_client', id: c.id, status: 'revoked' });
@@ -726,7 +738,7 @@ export function McpWorkbench({
         </TabsContent>
 
         {/* Tool Registry & Policies */}
-        <TabsContent value="tools" className="space-y-4">
+        <TabsContent value="tools" className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <Input
               value={toolSearch}
@@ -740,13 +752,13 @@ export function McpWorkbench({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{ar ? 'جميع المجالات' : 'All domains'}</SelectItem>
-                {['quran', 'search', 'collections', 'morphology', 'bookmarks', 'imports', 'admin'].map((d) => (
+                {['quran', 'search', 'collections', 'morphology', 'bookmarks', 'imports', 'database', 'admin'].map((d) => (
                   <SelectItem key={d} value={d}>{d}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-          <Card>
+          <Card className="min-w-0 overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -858,7 +870,7 @@ export function McpWorkbench({
         </TabsContent>
 
         {/* Audit Log */}
-        <TabsContent value="audit" className="space-y-4">
+        <TabsContent value="audit" className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <Input
@@ -893,7 +905,7 @@ export function McpWorkbench({
               <span>{ar ? 'تصدير JSON' : 'Export JSON'}</span>
             </Button>
           </div>
-          <Card>
+          <Card className="min-w-0 overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -943,13 +955,26 @@ export function McpWorkbench({
           </Card>
         </TabsContent>
 
+        {/* Interactive Terminal Sandbox */}
+        <TabsContent value="sandbox" className="min-w-0 space-y-4">
+          <McpSandbox
+            locale={locale}
+            endpoint={data.endpoint}
+            baseUrl={data.baseUrl}
+            supportedScopes={data.supportedScopes}
+            tools={data.tools}
+            skills={data.pluginBundle.skills}
+            onAfterAction={() => refresh()}
+          />
+        </TabsContent>
+
         {/* OpenAI Plugin & Skills */}
-        <TabsContent value="plugin" className="space-y-4">
+        <TabsContent value="plugin" className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
               {ar
-                ? 'حزمة إضافة OpenAI / Codex متكاملة مع ملف البيان وإعدادات MCP و4 مهارات SKILL.md.'
-                : 'Complete OpenAI / Codex plugin bundle with manifest, mcp.json, and 4 SKILL.md guides.'}
+                ? `حزمة إضافة OpenAI / Codex متكاملة مع ملف البيان وإعدادات MCP و${formatNumber(data.pluginBundle.skills.length)} مهارات SKILL.md.`
+                : `Complete OpenAI / Codex plugin bundle with manifest, mcp.json, and ${data.pluginBundle.skills.length} SKILL.md guides.`}
             </p>
             <Button
               size="sm"
@@ -960,41 +985,41 @@ export function McpWorkbench({
               <span>{ar ? 'تنزيل الحزمة كاملة' : 'Download full bundle'}</span>
             </Button>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card>
+          <div className="grid min-w-0 gap-4 md:grid-cols-2">
+            <Card className="min-w-0">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">plugin.json</CardTitle>
               </CardHeader>
-              <CardContent>
-                <pre className="max-h-56 overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-[11px]" dir="ltr">
+              <CardContent className="min-w-0">
+                <pre className="max-h-56 max-w-full overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-[11px]" dir="ltr">
                   {JSON.stringify(data.pluginBundle.manifest, null, 2)}
                 </pre>
               </CardContent>
             </Card>
-            <Card>
+            <Card className="min-w-0">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">mcp.json</CardTitle>
               </CardHeader>
-              <CardContent>
-                <pre className="max-h-56 overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-[11px]" dir="ltr">
+              <CardContent className="min-w-0">
+                <pre className="max-h-56 max-w-full overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-[11px]" dir="ltr">
                   {JSON.stringify(data.pluginBundle.mcpConfig, null, 2)}
                 </pre>
               </CardContent>
             </Card>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid min-w-0 gap-4 md:grid-cols-2">
             {data.pluginBundle.skills.map((skill) => (
-              <Card key={skill.path}>
+              <Card key={skill.path} className="min-w-0">
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <CardTitle className="text-sm">{ar ? skill.titleAr : skill.titleEn}</CardTitle>
                       <CardDescription className="text-xs">{skill.description}</CardDescription>
                     </div>
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-7 gap-1 px-2 text-xs"
+                      className="h-7 shrink-0 gap-1 px-2 text-xs"
                       onClick={() => downloadTextFile(skill.path.split('/').slice(-2).join('-'), skill.content)}
                     >
                       <Download className="size-3" />
@@ -1002,8 +1027,8 @@ export function McpWorkbench({
                     </Button>
                   </div>
                 </CardHeader>
-                <CardContent>
-                  <pre className="max-h-44 overflow-auto rounded-md border border-border bg-muted/40 p-2.5 font-mono text-[11px]" dir="ltr">
+                <CardContent className="min-w-0">
+                  <pre className="max-h-44 max-w-full overflow-auto rounded-md border border-border bg-muted/40 p-2.5 font-mono text-[11px]" dir="ltr">
                     {skill.content}
                   </pre>
                 </CardContent>
