@@ -8,6 +8,7 @@ import {
   tokenizeOriginalWords
 } from '@/lib/qke-patterns';
 import { normalizeArabicText } from '@/lib/qke-validation';
+import { generatePatternCollections } from '../../../../../../scripts/generate-pattern-collections.mjs';
 
 function makePatternSlug(seed: string): string {
   return `pattern-${crypto.createHash('sha1').update(seed).digest('hex').slice(0, 16)}`;
@@ -16,6 +17,7 @@ function makePatternSlug(seed: string): string {
 export const dynamic = 'force-dynamic';
 
 type VerseDoc = {
+  dataset_key: string;
   source_record_key: string;
   surah_number: number | string;
   ayah_number: number | string;
@@ -38,22 +40,33 @@ export async function GET(request: Request) {
 
   try {
     const db = getDb();
-    const [collectionsRes, batchRes, indexedRes] = await Promise.all([
+    const [collectionsRes, datasetRes, indexedRes] = await Promise.all([
       db.query(
-        `SELECT pc.id, pc.slug, pc.title_ar, pc.title_en, pc.description,
-                pc.collection_kind, pc.matching_strategy, pc.pattern_original,
-                pc.pattern_normalized, pc.token_count, pc.generation_method,
-                pc.review_status, pc.created_at, pc.updated_at,
-                COUNT(cv.collection_id) AS verse_count
+        `WITH verse_links AS (
+           SELECT collection_id FROM qke_pattern_collection_verses
+           UNION ALL SELECT collection_id FROM qke_pattern_collection_qul_verses
+         ), verse_counts AS (
+           SELECT collection_id,COUNT(*) AS verse_count FROM verse_links GROUP BY collection_id
+         )
+         SELECT pc.id,pc.slug,pc.title_ar,pc.title_en,pc.description,
+                pc.collection_kind,pc.matching_strategy,pc.pattern_original,
+                pc.pattern_normalized,pc.token_count,pc.generation_method,
+                pc.review_status,pc.parent_collection_id,pc.created_at,pc.updated_at,
+                COALESCE(vc.verse_count,0) AS verse_count
          FROM qke_pattern_collections pc
-         LEFT JOIN qke_pattern_collection_verses cv ON cv.collection_id = pc.id
-         GROUP BY pc.id
-         ORDER BY COALESCE(pc.updated_at, pc.created_at) DESC, verse_count DESC, pc.title_ar`
+         LEFT JOIN verse_counts vc ON vc.collection_id=pc.id
+         ORDER BY COALESCE(pc.updated_at,pc.created_at) DESC,verse_count DESC,pc.title_ar`
       ),
-      db.query<{ id: string }>(
-        "SELECT id FROM import_batches WHERE status = 'imported' ORDER BY completed_at DESC LIMIT 1"
+      db.query(
+        `SELECT dataset_key FROM qke_qul_datasets
+         WHERE imported=true AND resource_path='quran-script/uthmani-simple-ayah-by-ayah/uthmani-simple.json.zip'`
       ),
-      db.query<{ c: number | string }>('SELECT COUNT(*) AS c FROM qke_search_verse_documents')
+      db.query(
+        `SELECT COUNT(*) AS c FROM qke_qul_records
+         WHERE dataset_key IN (SELECT dataset_key FROM qke_qul_datasets
+           WHERE imported=true AND resource_path='quran-script/uthmani-simple-ayah-by-ayah/uthmani-simple.json.zip')
+           AND record_kind='verse_text'`
+      )
     ]);
 
     const collections = collectionsRes.rows.map((r) => ({
@@ -64,7 +77,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         collections,
-        hasImportedBatch: batchRes.rowCount > 0,
+        hasImportedBatch: datasetRes.rowCount > 0,
         indexedVerses: Number(indexedRes.rows[0]?.c ?? 0)
       },
       { headers: { 'Cache-Control': 'no-store' } }
@@ -90,233 +103,25 @@ export async function POST(request: Request) {
   const nowIso = new Date().toISOString();
 
   if (action === 'generate') {
-    const tokenLengthRaw = Number(body.tokenLength ?? 3);
-    const minOccRaw = Number(body.minOccurrences ?? 3);
-    const tokenLength = Number.isInteger(tokenLengthRaw) ? Math.min(5, Math.max(2, tokenLengthRaw)) : 3;
-    const minOccurrences = Number.isInteger(minOccRaw) ? Math.min(100, Math.max(2, minOccRaw)) : 3;
-    const kindFilter = String(body.kind ?? 'all');
-
+    const tokenLengthRaw = Number(body.tokenLength ?? 5);
+    const minOccRaw = Number(body.minOccurrences ?? 2);
+    const tokenLength = Number.isInteger(tokenLengthRaw) ? Math.min(10, Math.max(1, tokenLengthRaw)) : 5;
+    const minOccurrences = Number.isInteger(minOccRaw) ? Math.min(100, Math.max(2, minOccRaw)) : 2;
     try {
-      const batchRes = await db.query<{ id: string }>(
-        "SELECT id FROM import_batches WHERE status = 'imported' ORDER BY completed_at DESC LIMIT 1"
-      );
-      const batchId = batchRes.rows[0]?.id;
-      if (!batchId) {
-        return NextResponse.json(
-          { error: 'No imported Quran batch found. Import Uthmani JSON archives first.' },
-          { status: 409 }
-        );
-      }
-
-      const docsRes = await db.query<VerseDoc>(
-        `SELECT source_record_key, surah_number, ayah_number, text_original, normalized_text
-         FROM qke_search_verse_documents
-         WHERE import_batch_id = $1
-         ORDER BY surah_number, ayah_number`,
-        [batchId]
-      );
-
-      type Candidate = {
-        kind: 'verse_opening' | 'verse_ending' | 'surah_ending';
-        strategy: 'prefix' | 'suffix';
-        patternNorm: string;
-        patternOriginal: string;
-        rows: VerseDoc[];
-      };
-
-      const groups = new Map<string, Candidate>();
-      const addCandidate = (
-        kind: Candidate['kind'],
-        strategy: Candidate['strategy'],
-        patternNorm: string,
-        patternOriginal: string,
-        row: VerseDoc
-      ) => {
-        const key = `${kind}|${patternNorm}`;
-        let group = groups.get(key);
-        if (!group) {
-          group = { kind, strategy, patternNorm, patternOriginal, rows: [] };
-          groups.set(key, group);
-        }
-        group.rows.push(row);
-      };
-
-      const bySurah = new Map<number, VerseDoc[]>();
-      for (const row of docsRes.rows) {
-        const normTokens = tokenizeNormalizedWords(row.text_original);
-        const origTokens = tokenizeOriginalWords(row.text_original);
-        if (normTokens.length >= tokenLength && origTokens.length >= tokenLength) {
-          if (kindFilter === 'all' || kindFilter === 'verse_opening') {
-            addCandidate(
-              'verse_opening',
-              'prefix',
-              normTokens.slice(0, tokenLength).join(' '),
-              origTokens.slice(0, tokenLength).join(' '),
-              row
-            );
-          }
-          if (kindFilter === 'all' || kindFilter === 'verse_ending') {
-            addCandidate(
-              'verse_ending',
-              'suffix',
-              normTokens.slice(-tokenLength).join(' '),
-              origTokens.slice(-tokenLength).join(' '),
-              row
-            );
-          }
-        }
-        const sn = Number(row.surah_number);
-        let list = bySurah.get(sn);
-        if (!list) {
-          list = [];
-          bySurah.set(sn, list);
-        }
-        list.push(row);
-      }
-
-      if (kindFilter === 'all' || kindFilter === 'surah_ending') {
-        for (const list of bySurah.values()) {
-          const last = list.at(-1);
-          if (!last) continue;
-          const normTokens = tokenizeNormalizedWords(last.text_original);
-          const origTokens = tokenizeOriginalWords(last.text_original);
-          if (normTokens.length >= tokenLength && origTokens.length >= tokenLength) {
-            addCandidate(
-              'surah_ending',
-              'suffix',
-              normTokens.slice(-tokenLength).join(' '),
-              origTokens.slice(-tokenLength).join(' '),
-              last
-            );
-          }
-        }
-      }
-
-      const qualified = [...groups.values()]
-        .filter((g) => g.rows.length >= minOccurrences)
-        .sort((a, b) => b.rows.length - a.rows.length)
-        .slice(0, 120);
-
-      let created = 0;
-      let updated = 0;
-      let verseLinks = 0;
-
-      await db.withTransaction(async (client) => {
-        for (const group of qualified) {
-          const slug = makePatternSlug(`${group.kind}|${group.patternNorm}`);
-          const existing = await client.query<{ id: string; review_status: string }>(
-            'SELECT id, review_status FROM qke_pattern_collections WHERE slug = $1',
-            [slug]
-          );
-
-          const titleEn =
-            group.kind === 'verse_opening'
-              ? `Opening (${tokenLength} words): ${group.patternOriginal}`
-              : group.kind === 'verse_ending'
-                ? `Ending (${tokenLength} words): ${group.patternOriginal}`
-                : `Surah ending (${tokenLength} words): ${group.patternOriginal}`;
-          const description =
-            group.kind === 'verse_opening'
-              ? `Repeated verse opening pattern (${group.rows.length} occurrences).`
-              : group.kind === 'verse_ending'
-                ? `Repeated verse ending pattern (${group.rows.length} occurrences).`
-                : `Repeated surah ending pattern (${group.rows.length} occurrences).`;
-          const metadata = {
-            sourceBatch: batchId,
-            occurrenceCount: group.rows.length,
-            tokenLength,
-            generatedBy: auth.user.displayName
-          };
-
-          let collectionId: string;
-          if (existing.rows[0]) {
-            collectionId = existing.rows[0].id;
-            // Do not silently demote already approved/published collections back to draft
-            await client.query(
-              `UPDATE qke_pattern_collections
-               SET title_ar = $1, title_en = $2, description = $3,
-                   pattern_original = $4, pattern_normalized = $5,
-                   token_count = $6, metadata = $7, updated_at = $8
-               WHERE id = $9`,
-              [
-                group.patternOriginal,
-                titleEn,
-                description,
-                group.patternOriginal,
-                group.patternNorm,
-                tokenLength,
-                metadata,
-                nowIso,
-                collectionId
-              ]
-            );
-            updated += 1;
-          } else {
-            collectionId = newUuid();
-            await client.query(
-              `INSERT INTO qke_pattern_collections
-                 (id, slug, title_ar, title_en, description, collection_kind, matching_strategy,
-                  pattern_original, pattern_normalized, token_count, generation_method,
-                  generation_version, review_status, metadata, created_at, updated_at)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'prefix_suffix_scan','qke-patterns-0.2.0','draft',$11,$12,$13)`,
-              [
-                collectionId,
-                slug,
-                group.patternOriginal,
-                titleEn,
-                description,
-                group.kind,
-                group.strategy,
-                group.patternOriginal,
-                group.patternNorm,
-                tokenLength,
-                metadata,
-                nowIso,
-                nowIso
-              ]
-            );
-            created += 1;
-          }
-
-          await client.query('DELETE FROM qke_pattern_collection_verses WHERE collection_id = $1', [collectionId]);
-          for (let i = 0; i < group.rows.length; i += 1) {
-            const row = group.rows[i]!;
-            await client.query(
-              `INSERT INTO qke_pattern_collection_verses
-                 (collection_id, import_batch_id, source_record_key, surah_number, ayah_number,
-                  match_excerpt, match_metadata, position)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-              [
-                collectionId,
-                batchId,
-                row.source_record_key,
-                Number(row.surah_number),
-                Number(row.ayah_number),
-                row.text_original,
-                { pattern: group.patternNorm, match: group.strategy },
-                i + 1
-              ]
-            );
-            verseLinks += 1;
-          }
-        }
+      const result = await generatePatternCollections({
+        databaseUrl: process.env.DATABASE_URL,
+        maxTokens: tokenLength,
+        minOccurrences
       });
-
       return NextResponse.json(
-        {
-          ok: true,
-          batchId,
-          tokenLength,
-          minOccurrences,
-          created,
-          updated,
-          totalCandidates: qualified.length,
-          verseLinks
-        },
+        { ok: true, ...result, tokenLength, generatedBy: auth.user.displayName },
         { headers: { 'Cache-Control': 'no-store' } }
       );
-    } catch {
-      return NextResponse.json({ error: 'Pattern generation failed.' }, { status: 500 });
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : 'Pattern generation failed.' },
+        { status: 500 }
+      );
     }
   }
 
@@ -345,23 +150,20 @@ export async function POST(request: Request) {
       strategy === 'prefix' ? 'verse_opening' : strategy === 'suffix' ? 'verse_ending' : 'manual';
 
     try {
-      const batchRes = await db.query<{ id: string }>(
-        "SELECT id FROM import_batches WHERE status = 'imported' ORDER BY completed_at DESC LIMIT 1"
-      );
-      const batchId = batchRes.rows[0]?.id;
-      if (!batchId) {
-        return NextResponse.json(
-          { error: 'No imported Quran batch found. Import Uthmani JSON archives first.' },
-          { status: 409 }
-        );
-      }
-
       const docsRes = await db.query<VerseDoc>(
-        `SELECT source_record_key, surah_number, ayah_number, text_original, normalized_text
-         FROM qke_search_verse_documents
-         WHERE import_batch_id = $1
-         ORDER BY surah_number, ayah_number`,
-        [batchId]
+        `SELECT s.dataset_key,s.record_key AS source_record_key,
+                s.surah_number,s.ayah_number,d.text_original,
+                s.text_search AS normalized_text
+         FROM qke_qul_records s
+         JOIN qke_qul_datasets sd ON sd.dataset_key=s.dataset_key
+           AND sd.imported=true
+           AND sd.resource_path='quran-script/uthmani-simple-ayah-by-ayah/uthmani-simple.json.zip'
+         JOIN qke_qul_records d ON d.record_kind='verse_text'
+           AND d.dataset_key=(SELECT dataset_key FROM qke_qul_datasets
+             WHERE imported=true AND resource_path='quran-script/uthmani-ayah-by-ayah/uthmani.json.zip')
+           AND d.surah_number=s.surah_number AND d.ayah_number=s.ayah_number
+         WHERE s.record_kind='verse_text'
+         ORDER BY s.surah_number,s.ayah_number`
       );
 
       const matches = docsRes.rows.filter((row) => {
@@ -400,7 +202,7 @@ export async function POST(request: Request) {
             patternOriginal,
             patternNormalized,
             tokenCount,
-            { sourceBatch: batchId, occurrenceCount: matches.length, createdBy: auth.user.displayName },
+            { source: 'QUL', occurrenceCount: matches.length, createdBy: auth.user.displayName },
             nowIso,
             nowIso
           ]
@@ -409,13 +211,13 @@ export async function POST(request: Request) {
         for (let i = 0; i < matches.length; i += 1) {
           const row = matches[i]!;
           await client.query(
-            `INSERT INTO qke_pattern_collection_verses
-               (collection_id, import_batch_id, source_record_key, surah_number, ayah_number,
-                match_excerpt, match_metadata, position)
+            `INSERT INTO qke_pattern_collection_qul_verses
+               (collection_id,dataset_key,record_key,surah_number,ayah_number,
+                match_excerpt,match_metadata,position)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
             [
               id,
-              batchId,
+              row.dataset_key,
               row.source_record_key,
               Number(row.surah_number),
               Number(row.ayah_number),
