@@ -95,7 +95,7 @@ export function PatternHierarchyReview({ locale, collections }: { locale: string
     setSelected(current => checked ? [...new Set([...current,id])] : current.filter(x => x !== id));
   }
 
-  function renderTree(parentId: string | null, depth = 0): ReactNode {
+  function renderTree(parentId: string | null): ReactNode {
     return (children.get(parentId) ?? []).filter(item => matching.has(item.id)).map(item => {
       const descendants = children.get(item.id) ?? [];
       const hasChildren = descendants.length > 0;
@@ -112,7 +112,7 @@ export function PatternHierarchyReview({ locale, collections }: { locale: string
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatNumber(item.verse_count)}</span>
               <Badge variant={item.review_status === 'published' || item.review_status === 'approved' ? 'default' : item.review_status === 'rejected' ? 'destructive' : 'secondary'}>{collectionStatusLabel(item.review_status,ar)}</Badge>
             </summary>
-            {hasChildren && <ul className="ms-5 border-s border-border ps-3">{renderTree(item.id,depth+1)}</ul>}
+            {hasChildren && <ul className="ms-5 border-s border-border ps-3">{renderTree(item.id)}</ul>}
           </details>
         </li>
       );
