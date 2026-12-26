@@ -33,6 +33,7 @@ export type PublicCollection = {
   pattern_normalized: string | null;
   token_count: number | null;
   verse_count: number;
+  children_count: number;
 };
 
 export function CollectionsExplorer({
@@ -202,6 +203,11 @@ export function CollectionsExplorer({
                   <p className="quran-text rounded-[var(--radius)] bg-muted/40 px-3 py-2 text-center text-xl leading-[2] text-foreground" dir="rtl">
                     {row.pattern_original}
                   </p>
+                  {row.children_count > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      {formatNumber(row.children_count)} {ar ? 'مجموعات فرعية' : 'subgroups'}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between border-t border-border pt-3 text-xs">
