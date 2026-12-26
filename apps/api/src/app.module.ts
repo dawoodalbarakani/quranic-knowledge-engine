@@ -12,10 +12,12 @@ import { AuthService } from './auth/auth.service.js';
 import { ReviewerAuthGuard } from './auth/reviewer-auth.guard.js';
 import { ReviewerDecisionGuard } from './auth/reviewer-decision.guard.js';
 import { LicenseReviewGuard } from './auth/license-review.guard.js';
+import { AdminDatabaseGuard } from './auth/admin-database.guard.js';
+import { AdminDatabaseController } from './database/admin-database.controller.js';
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [HealthController, SearchController, CollectionsController, MorphologyController, MorphologyReviewController, AuthController, MorphologyLicenseController],
-  providers: [SearchService, AuthService, ReviewerAuthGuard, ReviewerDecisionGuard, LicenseReviewGuard]
+  controllers: [HealthController, SearchController, CollectionsController, MorphologyController, MorphologyReviewController, AuthController, MorphologyLicenseController, AdminDatabaseController],
+  providers: [SearchService, AuthService, ReviewerAuthGuard, ReviewerDecisionGuard, LicenseReviewGuard, AdminDatabaseGuard]
 })
 export class AppModule {}

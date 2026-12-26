@@ -8,6 +8,7 @@ import {
 } from '@qke/mcp';
 import { getCurrentUser } from '@/lib/qke-current-user';
 import { getDb } from '@/lib/qke-db';
+import { CONSENT_BINDING_COOKIE, digestOAuthConsentRequest } from '@/lib/oauth-consent-binding';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -54,7 +55,7 @@ export async function GET(request: Request) {
       400
     );
   }
-  if (codeChallengeMethod !== 'S256' || codeChallenge.length < 43) {
+  if (codeChallengeMethod !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {
     return errorResponse('invalid_request', 'PKCE S256 code_challenge is required.', 400);
   }
 
@@ -67,8 +68,20 @@ export async function GET(request: Request) {
     return errorResponse('invalid_redirect_uri', 'redirect_uri is not registered for this client.', 400);
   }
 
-  const csrfToken = readCsrfCookie((await cookies()).get(CONSENT_CSRF_COOKIE)?.value);
-  if (!csrfToken) {
+  const cookieStore = await cookies();
+  const csrfToken = readCsrfCookie(cookieStore.get(CONSENT_CSRF_COOKIE)?.value);
+  const bindingCookie = cookieStore.get(CONSENT_BINDING_COOKIE)?.value ?? '';
+  const expectedBinding = digestOAuthConsentRequest({
+    response_type: responseType,
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    state: url.searchParams.get('state') ?? '',
+    resource: url.searchParams.get('resource') ?? '',
+    code_challenge: codeChallenge,
+    code_challenge_method: codeChallengeMethod,
+    scope: url.searchParams.get('scope') ?? ''
+  });
+  if (!csrfToken || !bindingCookie || bindingCookie !== expectedBinding) {
     return NextResponse.redirect(
       new URL(`/oauth/authorize${url.search}`, externalOrigin),
       { status: 302 }
@@ -96,6 +109,9 @@ export async function GET(request: Request) {
   const html = renderOAuthConsentHtml({
     locale,
     clientName: client.client_name,
+    clientId: client.client_id,
+    registrationSource: client.registration_source,
+    warnings: analysis.warnings,
     redirectHost: analysis.redirectHost,
     userEmail: user.email,
     scopes: analysis.availableScopes.map((scope) => scope.scope),
@@ -107,7 +123,8 @@ export async function GET(request: Request) {
       resource: url.searchParams.get('resource') ?? '',
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
-      scope: analysis.availableScopes.map((scope) => scope.scope).join(' ')
+      scope: requestedScopeString,
+      response_type: 'code'
     }
   });
 

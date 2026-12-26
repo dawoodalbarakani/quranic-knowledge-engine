@@ -935,67 +935,92 @@ export function analyzeOAuthConsentRequest(params: {
 export function renderOAuthConsentHtml(params: {
   locale: 'ar' | 'en';
   clientName: string;
+  clientId?: string;
+  registrationSource?: 'admin' | 'dcr' | 'cimd';
   redirectHost: string;
   userEmail: string;
   scopes: McpScope[];
+  warnings?: ConsentSecurityWarning[];
   csrfToken: string;
   hiddenFields: Record<string, string>;
 }): string {
   const ar = params.locale === 'ar';
   const dir = ar ? 'rtl' : 'ltr';
   const hiddenInputs = Object.entries(params.hiddenFields)
-    .map(([k, v]) => `<input type="hidden" name="${escapeHtml(k)}" value="${escapeHtml(v)}" />`)
+    .filter(() => true)
+    .map(([key, value]) => `<input type="hidden" name="${escapeHtml(key)}" value="${escapeHtml(value)}" />`)
     .join('\n');
-  const scopeItems = params.scopes
-    .map((s) => {
-      const info = SCOPE_INFO[s];
-      return `<li><strong>${escapeHtml(s)}</strong><span>${escapeHtml(ar ? info.labelAr : info.labelEn)}</span></li>`;
-    })
-    .join('\n');
+  const scopeItems = params.scopes.map((scope) => {
+    const info = SCOPE_INFO[scope];
+    const elevated = Boolean(info.admin);
+    return `<label class="scope ${elevated ? 'scope-elevated' : ''}">
+      <input type="checkbox" name="scopes" value="${escapeHtml(scope)}" checked />
+      <span class="scope-copy"><strong>${escapeHtml(scope)}</strong><span>${escapeHtml(ar ? info.labelAr : info.labelEn)}</span></span>
+      ${elevated ? `<span class="pill danger">${escapeHtml(ar ? 'صلاحية حساسة' : 'Privileged')}</span>` : ''}
+    </label>`;
+  }).join('\n');
+  const warnings = (params.warnings ?? []).map((warning) => {
+    const high = warning.severity === 'high';
+    return `<section class="warning ${high ? 'warning-high' : ''}" role="alert">
+      <strong>${escapeHtml(ar ? warning.titleAr : warning.titleEn)}</strong>
+      <p>${escapeHtml(ar ? warning.descriptionAr : warning.descriptionEn)}</p>
+    </section>`;
+  }).join('\n');
+  const sourceLabel = params.registrationSource === 'dcr' ? 'DCR' : params.registrationSource === 'cimd' ? 'CIMD' : (ar ? 'مسجل مسبقاً' : 'Pre-registered');
+  const appInitial = [...params.clientName.trim()][0]?.toLocaleUpperCase() || 'M';
 
   return `<!doctype html>
 <html lang="${ar ? 'ar' : 'en'}" dir="${dir}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(ar ? 'تفويض تطبيق MCP — مِداد' : 'Authorize MCP Client — Midad')}</title>
+  <meta name="color-scheme" content="light dark" />
+  <title>${escapeHtml(ar ? 'مراجعة صلاحيات الاتصال — مِداد' : 'Review connection access — Midad')}</title>
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: #f5f7fb; color: #1b2430; display: grid; min-height: 100vh; place-items: center; padding: 16px; }
-    .card { width: 100%; max-width: 460px; background: #fff; border: 1px solid #d9e0ea; border-radius: 10px; padding: 24px; box-sizing: border-box; }
-    h1 { margin: 0 0 8px; font-size: 18px; }
-    p { margin: 0 0 14px; font-size: 13px; line-height: 1.6; color: #526071; }
-    .meta { font-size: 12px; background: #f1f4f9; border: 1px solid #e1e6ef; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; }
-    ul { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 8px; }
-    li { border: 1px solid #e1e6ef; border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; font-size: 12px; }
-    li strong { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; color: #0f6cbd; direction: ltr; text-align: start; }
-    li span { color: #3a4757; }
-    .actions { display: flex; gap: 10px; }
-    button { flex: 1; height: 40px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid transparent; }
-    .approve { background: #0f6cbd; color: #fff; }
-    .deny { background: #fff; color: #334155; border-color: #cbd5e1; }
+    :root{color-scheme:light dark;--bg:#f5f6f8;--card:#fff;--surface:#f8fafc;--line:#e2e8f0;--text:#172033;--muted:#5c6678;--accent:#16765b;--accent-soft:#e8f5ef;--danger:#a52b36;--danger-soft:#fff0f0;--warning:#8a5700;--warning-soft:#fff8e8;--shadow:0 18px 55px rgba(15,23,42,.08)}
+    @media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#111c2e;--surface:#17243a;--line:#29384e;--text:#f0f4fa;--muted:#a9b5c7;--accent:#65c7a2;--accent-soft:#17382f;--danger:#ff9a9f;--danger-soft:#3b2028;--warning:#ffd27a;--warning-soft:#382e1d;--shadow:0 18px 55px rgba(0,0,0,.24)}}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 16px;display:grid;place-items:center;background:radial-gradient(ellipse at 50% -20%,rgba(22,118,91,.10),transparent 55%),var(--bg);color:var(--text);font:14px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif}
+    .shell{width:min(100%,620px)}.brand{display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:18px;color:var(--muted);font-size:12px;font-weight:650;letter-spacing:.08em}.brand-mark{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--accent);color:white;font-size:14px;font-weight:800;letter-spacing:0}
+    .card{overflow:hidden;border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:var(--shadow)}.hero{padding:26px 28px 22px;border-bottom:1px solid var(--line)}.eyebrow{display:flex;align-items:center;gap:7px;color:var(--accent);font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}.eyebrow svg{width:16px;height:16px}.app-row{display:flex;align-items:center;gap:14px;margin-top:17px}.app-icon{display:grid;place-items:center;flex:0 0 48px;height:48px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-size:20px;font-weight:750}.hero h1{margin:0;font-size:22px;line-height:1.25;letter-spacing:-.025em}.hero p{margin:7px 0 0;color:var(--muted);font-size:13px}
+    .content{padding:22px 28px 26px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}.meta-item{min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}.meta-label{display:block;margin-bottom:4px;color:var(--muted);font-size:11px;font-weight:650}.meta-value{display:block;overflow-wrap:anywhere;font-size:12px;font-weight:600}.mono{font-family:ui-monospace,SFMono-Regular,monospace;direction:ltr;text-align:start}
+    .warning{margin:0 0 10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--warning-soft);color:var(--warning)}.warning-high{border-color:color-mix(in srgb,var(--danger) 38%,var(--line));background:var(--danger-soft);color:var(--danger)}.warning strong{display:block;font-size:12px}.warning p{margin:4px 0 0;font-size:12px;line-height:1.5}
+    .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 9px}.section-head strong{font-size:13px}.section-head span{color:var(--muted);font-size:11px}.scope-list{display:grid;gap:8px}.scope{display:flex;align-items:flex-start;gap:11px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}.scope:hover{background:var(--surface)}.scope input{width:17px;height:17px;flex:0 0 17px;margin:2px 0 0;accent-color:var(--accent)}.scope-copy{display:grid;flex:1;min-width:0;gap:3px}.scope-copy strong{font:650 11px ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere;direction:ltr;text-align:start;color:var(--accent)}.scope-copy span{color:var(--muted);font-size:12px}.pill{align-self:flex-start;padding:3px 7px;border-radius:999px;font-size:10px;font-weight:750;white-space:nowrap}.pill.danger{background:var(--danger-soft);color:var(--danger)}
+    .actions{display:flex;gap:10px;margin-top:22px}.actions button{min-height:46px;flex:1;border:1px solid transparent;border-radius:12px;font:700 13px system-ui;cursor:pointer;transition:transform .12s,filter .12s}.actions button:hover{filter:brightness(.97);transform:translateY(-1px)}.approve{background:var(--accent);color:white}.deny{border-color:var(--line)!important;background:var(--surface);color:var(--text)}.fine-print{margin:14px 0 0;color:var(--muted);font-size:11px;text-align:center}.footer{margin-top:14px;color:var(--muted);font-size:11px;text-align:center}
+    @media(max-width:520px){body{padding:14px 10px}.hero,.content{padding:20px 17px}.hero h1{font-size:19px}.meta{grid-template-columns:1fr}.actions{flex-direction:column-reverse}.actions button{flex:auto}}
   </style>
 </head>
 <body>
-  <main class="card">
-    <h1>${escapeHtml(ar ? 'طلب صلاحية اتصال MCP' : 'MCP Authorization Request')}</h1>
-    <p>${escapeHtml(
-      ar
-        ? `يطلب التطبيق "${params.clientName}" الاتصال بخادم مِداد بالنيابة عنك.`
-        : `"${params.clientName}" is requesting access to Midad MCP on your behalf.`
-    )}</p>
-    <div class="meta">
-      <div><strong>${escapeHtml(ar ? 'الحساب:' : 'Account:')}</strong> ${escapeHtml(params.userEmail)}</div>
-      <div><strong>${escapeHtml(ar ? 'وجهة الإرجاع:' : 'Redirect host:')}</strong> <span dir="ltr">${escapeHtml(params.redirectHost)}</span></div>
-    </div>
-    <ul>${scopeItems}</ul>
-    <form method="POST" action="/oauth/authorize">
-      <input type="hidden" name="csrf_token" value="${escapeHtml(params.csrfToken)}" />
-      ${hiddenInputs}
-      <div class="actions">
-        <button class="approve" type="submit" name="decision" value="allow">${escapeHtml(ar ? 'موافقة وتفويض' : 'Authorize')}</button>
-        <button class="deny" type="submit" name="decision" value="deny">${escapeHtml(ar ? 'رفض' : 'Deny')}</button>
+  <main class="shell">
+    <div class="brand"><span class="brand-mark">م</span><span>MIDAD · SECURE CONNECTION</span></div>
+    <article class="card">
+      <header class="hero">
+        <div class="eyebrow">${escapeHtml(ar ? 'موافقة OAuth 2.1 · PKCE S256' : 'OAuth 2.1 consent · PKCE S256')}</div>
+        <div class="app-row"><div class="app-icon" aria-hidden="true">${escapeHtml(appInitial)}</div><div><h1>${escapeHtml(ar ? 'هل تسمح لهذا التطبيق بالاتصال؟' : 'Allow this application to connect?')}</h1><p>${escapeHtml(params.clientName)}</p></div></div>
+        <p>${escapeHtml(ar ? 'راجع هوية التطبيق والنطاقات قبل منح أي صلاحية. يمكنك تقليل الصلاحيات أو رفض الطلب.' : 'Review the application identity and requested capabilities before granting access. You can narrow permissions or deny the request.')}</p>
+      </header>
+      <div class="content">
+        <div class="meta">
+          <div class="meta-item"><span class="meta-label">${escapeHtml(ar ? 'الحساب الحالي' : 'Signed-in account')}</span><span class="meta-value">${escapeHtml(params.userEmail)}</span></div>
+          <div class="meta-item"><span class="meta-label">${escapeHtml(ar ? 'وجهة إعادة التوجيه' : 'Redirect destination')}</span><span class="meta-value mono">${escapeHtml(params.redirectHost)}</span></div>
+          <div class="meta-item"><span class="meta-label">${escapeHtml(ar ? 'معرّف العميل' : 'Client ID')}</span><span class="meta-value mono">${escapeHtml(params.clientId ?? '')}</span></div>
+          <div class="meta-item"><span class="meta-label">${escapeHtml(ar ? 'مصدر التسجيل' : 'Registration source')}</span><span class="meta-value">${escapeHtml(sourceLabel)}</span></div>
+        </div>
+        ${warnings}
+        <form method="POST" action="/oauth/authorize">
+          <input type="hidden" name="csrf_token" value="${escapeHtml(params.csrfToken)}" />
+          ${hiddenInputs}
+          <input type="hidden" name="scope_selection_submitted" value="1" />
+          <div class="section-head"><strong>${escapeHtml(ar ? 'الصلاحيات المطلوبة' : 'Requested permissions')}</strong><span>${escapeHtml(ar ? `${params.scopes.length} نطاق متاح` : `${params.scopes.length} scopes available`)}</span></div>
+          <div class="scope-list">${scopeItems || `<p>${escapeHtml(ar ? 'لا توجد صلاحيات متاحة لهذا الطلب.' : 'No permissions are available for this request.')}</p>`}</div>
+          <div class="actions">
+            <button class="deny" type="submit" name="decision" value="deny">${escapeHtml(ar ? 'رفض الاتصال' : 'Deny access')}</button>
+            <button class="approve" type="submit" name="decision" value="allow">${escapeHtml(ar ? 'موافقة ومنح المحدد فقط' : 'Authorize selected scopes')}</button>
+          </div>
+          <p class="fine-print">${escapeHtml(ar ? 'لن يتم منح أي نطاق لم تحدده. يمكنك إلغاء صلاحية التطبيق لاحقاً من إعدادات الحساب.' : 'Only the scopes you select will be granted. You can revoke this application later from account settings.')}</p>
+        </form>
       </div>
-    </form>
+    </article>
+    <div class="footer">${escapeHtml(ar ? 'اتصال مشفر · لا تشارك رموز التفويض مع أي جهة.' : 'Secure authorization · Never share authorization codes or tokens.')}</div>
   </main>
 </body>
 </html>`;

@@ -10,6 +10,8 @@ import {
   KeyRound,
   Lock,
   Play,
+  Plus,
+  Pencil,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -101,11 +103,10 @@ export function DatabaseWorkbench({
   const [queryResult, setQueryResult] = useState<DbQueryExecutionResult | null>(null);
 
   // Row deletion confirm dialog
-  const [pendingDelete, setPendingDelete] = useState<{
-    table: string;
-    pkCol: string;
-    pkVal: string | number;
-  } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ table: string; primaryKey: Record<string, unknown> } | null>(null);
+  const [editorMode, setEditorMode] = useState<'create' | 'edit' | null>(null);
+  const [editorValues, setEditorValues] = useState<Record<string, string>>({});
+  const [editorPrimaryKey, setEditorPrimaryKey] = useState<Record<string, unknown>>({});
 
   // Maintenance state
   const [maintenanceReport, setMaintenanceReport] = useState<{
@@ -209,20 +210,16 @@ export function DatabaseWorkbench({
     setErrorMsg(null);
     try {
       const res = await fetch('/api/admin/database', {
-        method: 'POST',
+        method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'delete_row',
-          table: pendingDelete.table,
-          primaryKeyColumn: pendingDelete.pkCol,
-          primaryKeyValue: pendingDelete.pkVal
-        })
+        body: JSON.stringify(pendingDelete)
       });
       const payload = await res.json();
-      if (!res.ok) throw new Error(payload.error || 'Delete failed');
-      toast.success(ar ? 'تم حذف الصف بنجاح' : 'Row deleted');
+      if (!res.ok) throw new Error(payload.message || payload.error || 'Delete failed');
+      toast.success(ar ? 'تم حذف الصف بنجاح' : 'Record deleted');
+      const table = pendingDelete.table;
       setPendingDelete(null);
-      await Promise.all([refreshOverview(), loadTable(pendingDelete.table, inspection?.page ?? 1)]);
+      await Promise.all([refreshOverview(), loadTable(table, inspection?.page ?? 1)]);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Delete failed';
       setErrorMsg(msg);
@@ -230,6 +227,60 @@ export function DatabaseWorkbench({
     } finally {
       setBusy(false);
     }
+  }
+
+  function openEditor(mode: 'create' | 'edit', row?: Record<string, unknown>) {
+    if (!inspection) return;
+    const primaryKey = Object.fromEntries(inspection.primaryKeyColumns.map((key) => [key, row?.[key]]));
+    const initial: Record<string, string> = {};
+    for (const column of inspection.columns) {
+      if (column.generated || /^(password_hash|key_sha256|token_sha256|code_sha256|client_secret_sha256|email_hash|ip_hash)$/i.test(column.name) || (mode === 'edit' && column.primaryKey)) continue;
+      const value = row?.[column.name];
+      initial[column.name] = value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+    }
+    setEditorPrimaryKey(primaryKey);
+    setEditorValues(initial);
+    setEditorMode(mode);
+  }
+
+  async function saveRecord() {
+    if (!inspection || !editorMode) return;
+    const values: Record<string, unknown> = {};
+    for (const [key, raw] of Object.entries(editorValues)) {
+      const column = inspection.columns.find((item) => item.name === key);
+      if (!column) continue;
+      const value = raw.trim();
+      if (value === '' && !column.notNull) { values[key] = null; continue; }
+      if (column.type.toLowerCase().includes('json')) {
+        try { values[key] = value ? JSON.parse(value) : null; }
+        catch { toast.error(`${key}: ${ar ? 'صيغة JSON غير صحيحة' : 'Invalid JSON'}`); return; }
+      } else if (/int|numeric|decimal|real|double|serial/i.test(column.type)) {
+        if (value === '' && column.notNull) { values[key] = ''; continue; }
+        const number = Number(value);
+        if (!Number.isFinite(number)) { toast.error(`${key}: ${ar ? 'قيمة رقمية غير صحيحة' : 'Enter a valid number'}`); return; }
+        values[key] = number;
+      } else if (/bool/i.test(column.type)) {
+        values[key] = value === 'true' || value === '1';
+      } else {
+        values[key] = value;
+      }
+    }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/admin/database', {
+        method: editorMode === 'create' ? 'POST' : 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ table: inspection.table, values, ...(editorMode === 'edit' ? { primaryKey: editorPrimaryKey } : {}) })
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.message || payload.error || 'Save failed');
+      toast.success(ar ? 'تم حفظ السجل' : 'Record saved');
+      setEditorMode(null);
+      await Promise.all([refreshOverview(), loadTable(inspection.table, 1)]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Save failed';
+      setErrorMsg(msg); toast.error(msg);
+    } finally { setBusy(false); }
   }
 
   async function handleMaintenance(operation: 'integrity_check' | 'analyze' | 'checkpoint' | 'vacuum') {
@@ -493,6 +544,11 @@ export function DatabaseWorkbench({
                           {ar ? 'بحث' : 'Search'}
                         </Button>
                       </div>
+                      {!inspection.isImmutable && inspection.tableType === 'table' && inspection.primaryKeyColumns.length > 0 && (
+                        <Button size="sm" onClick={() => openEditor('create')} disabled={busy} className="gap-1.5">
+                          <Plus className="size-3.5" />{ar ? 'إضافة سجل' : 'Create record'}
+                        </Button>
+                      )}
                       <div className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
                         <span>
                           {ar
@@ -534,8 +590,8 @@ export function DatabaseWorkbench({
                             ))}
                             {!inspection.isImmutable &&
                               inspection.tableType === 'table' &&
-                              inspection.primaryKeyColumns.length === 1 && (
-                                <TableHead className="w-16 text-end">{ar ? 'حذف' : 'Del'}</TableHead>
+                              inspection.primaryKeyColumns.length > 0 && (
+                                <TableHead className="w-24 text-end">{ar ? 'إجراءات' : 'Actions'}</TableHead>
                               )}
                           </TableRow>
                         </TableHeader>
@@ -543,7 +599,7 @@ export function DatabaseWorkbench({
                           {inspection.rows.length === 0 ? (
                             <TableRow>
                               <TableCell
-                                colSpan={inspection.columns.length + 1}
+                                colSpan={inspection.columns.length + (!inspection.isImmutable && inspection.tableType === 'table' && inspection.primaryKeyColumns.length > 0 ? 1 : 0)}
                                 className="py-10 text-center text-sm text-muted-foreground"
                               >
                                 {ar ? 'لا توجد صفوف مطابقة في هذا الجدول.' : 'No matching rows in this table.'}
@@ -564,28 +620,18 @@ export function DatabaseWorkbench({
                                       {formatCellValue(row[c.name])}
                                     </TableCell>
                                   ))}
-                                  {!inspection.isImmutable &&
-                                    inspection.tableType === 'table' &&
-                                    pkCol &&
-                                    (typeof pkVal === 'string' || typeof pkVal === 'number') && (
-                                      <TableCell className="text-end">
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          className="size-7 text-destructive hover:text-destructive"
-                                          aria-label={ar ? `حذف الصف ${String(pkVal)}` : `Delete row ${String(pkVal)}`}
-                                          onClick={() =>
-                                            setPendingDelete({
-                                              table: inspection.table,
-                                              pkCol,
-                                              pkVal
-                                            })
-                                          }
-                                        >
+                                  {!inspection.isImmutable && inspection.tableType === 'table' && inspection.primaryKeyColumns.length > 0 && (
+                                    <TableCell className="text-end">
+                                      <div className="inline-flex items-center gap-1">
+                                        <Button variant="ghost" size="icon" className="size-7" aria-label={ar ? 'تعديل السجل' : 'Edit record'} onClick={() => openEditor('edit', row)}>
+                                          <Pencil className="size-3.5" />
+                                        </Button>
+                                        <Button variant="ghost" size="icon" className="size-7 text-destructive hover:text-destructive" aria-label={ar ? 'حذف السجل' : 'Delete record'} onClick={() => setPendingDelete({ table: inspection.table, primaryKey: Object.fromEntries(inspection.primaryKeyColumns.map((key) => [key, row[key]])) })}>
                                           <Trash2 className="size-3.5" />
                                         </Button>
-                                      </TableCell>
-                                    )}
+                                      </div>
+                                    </TableCell>
+                                  )}
                                 </TableRow>
                               );
                             })
@@ -994,6 +1040,23 @@ export function DatabaseWorkbench({
         </TabsContent>
       </Tabs>
 
+      {editorMode && inspection && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditorMode(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="record-editor-title" className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-border bg-background shadow-xl">
+            <header className="border-b border-border p-5"><h2 id="record-editor-title" className="font-semibold">{editorMode === 'create' ? (ar ? 'إنشاء سجل جديد' : 'Create record') : (ar ? 'تعديل السجل' : 'Edit record')}</h2><p className="mt-1 text-xs text-muted-foreground font-mono" dir="ltr">{inspection.table}</p></header>
+            <div className="grid gap-4 overflow-y-auto p-5 sm:grid-cols-2">
+              {Object.entries(editorValues).map(([key, value]) => {
+                const column = inspection.columns.find((item) => item.name === key)!;
+                const multiline = column.type.toLowerCase().includes('json') || /text/i.test(column.type);
+                return <div key={key} className="min-w-0 space-y-1.5"><Label htmlFor={`record-${key}`} className="font-mono text-xs" dir="ltr">{key}{column.notNull ? ' *' : ''} <span className="text-muted-foreground">· {column.type}</span></Label>{multiline ? <Textarea id={`record-${key}`} value={value} onChange={(event) => setEditorValues((prev) => ({...prev,[key]:event.target.value}))} rows={3} className="font-mono text-xs" /> : column.type.toLowerCase().includes('bool') ? <Select value={value || 'false'} onValueChange={(next) => setEditorValues((prev) => ({...prev,[key]:next}))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="true">true</SelectItem><SelectItem value="false">false</SelectItem></SelectContent></Select> : <Input id={`record-${key}`} value={value} onChange={(event) => setEditorValues((prev) => ({...prev,[key]:event.target.value}))} className="font-mono text-xs" />}</div>;
+              })}
+              {Object.keys(editorValues).length === 0 && <p className="text-sm text-muted-foreground">{ar ? 'لا توجد حقول قابلة للتحرير.' : 'No editable fields are available.'}</p>}
+            </div>
+            <footer className="flex justify-end gap-2 border-t border-border p-4"><Button variant="outline" onClick={() => setEditorMode(null)} disabled={busy}>{ar ? 'إلغاء' : 'Cancel'}</Button><Button onClick={() => void saveRecord()} disabled={busy || Object.keys(editorValues).length === 0}>{busy ? (ar ? 'جارٍ الحفظ…' : 'Saving…') : (ar ? 'حفظ السجل' : 'Save record')}</Button></footer>
+          </section>
+        </div>
+      )}
+
       {/* Delete row confirmation */}
       <AlertDialog open={Boolean(pendingDelete)} onOpenChange={(open) => { if (!open) setPendingDelete(null); }}>
         <AlertDialogContent>
@@ -1002,9 +1065,7 @@ export function DatabaseWorkbench({
             <AlertDialogDescription>
               {pendingDelete && (
                 <span>
-                  {ar
-                    ? `سيتم حذف الصف ذي المفتاح ${pendingDelete.pkCol}=${String(pendingDelete.pkVal)} من الجدول ${pendingDelete.table} نهائياً.`
-                    : `Permanently delete row ${pendingDelete.pkCol}=${String(pendingDelete.pkVal)} from "${pendingDelete.table}".`}
+                  {ar ? `سيتم حذف السجل من الجدول ${pendingDelete.table} نهائياً.` : `Permanently delete this record from "${pendingDelete.table}".`}
                 </span>
               )}
             </AlertDialogDescription>

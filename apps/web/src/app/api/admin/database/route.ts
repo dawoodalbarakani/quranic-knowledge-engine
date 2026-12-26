@@ -4,8 +4,8 @@ import { SESSION_COOKIE, verifySameOriginMutation } from '@/lib/qke-session-cook
 
 const API = process.env.QKE_API_INTERNAL_URL ?? 'http://127.0.0.1:3000';
 
-async function proxy(method: 'GET' | 'POST', request: Request) {
-  if (method === 'POST' && !verifySameOriginMutation(request)) {
+async function proxy(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', request: Request) {
+  if (method !== 'GET' && !verifySameOriginMutation(request)) {
     return NextResponse.json({ error: 'Cross-origin request denied.' }, { status: 403 });
   }
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
@@ -14,7 +14,7 @@ async function proxy(method: 'GET' | 'POST', request: Request) {
   const url = new URL(request.url);
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
   let body: string | undefined;
-  if (method === 'POST') {
+  if (method !== 'GET') {
     headers['Content-Type'] = 'application/json';
     body = await request.text();
   }
@@ -33,6 +33,7 @@ async function proxy(method: 'GET' | 'POST', request: Request) {
     });
     const cd = upstream.headers.get('content-disposition');
     if (cd) outHeaders.set('Content-Disposition', cd);
+    if (url.searchParams.get('action') === 'export') outHeaders.set('Content-Disposition', 'attachment; filename="midad-db-snapshot.json"');
     return new NextResponse(text, { status: upstream.status, headers: outHeaders });
   } catch {
     return NextResponse.json({ error: 'Database admin service unavailable.' }, { status: 502 });
@@ -45,4 +46,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   return proxy('POST', request);
+}
+
+export async function PATCH(request: Request) {
+  return proxy('PATCH', request);
+}
+
+export async function DELETE(request: Request) {
+  return proxy('DELETE', request);
 }
