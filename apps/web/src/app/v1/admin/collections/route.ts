@@ -8,7 +8,7 @@ import {
   tokenizeOriginalWords
 } from '@/lib/qke-patterns';
 import { normalizeArabicText } from '@/lib/qke-validation';
-import { generatePatternCollections } from '../../../../../../scripts/generate-pattern-collections.mjs';
+import { generatePatternCollections } from '../../../../../../../scripts/generate-pattern-collections.mjs';
 
 function makePatternSlug(seed: string): string {
   return `pattern-${crypto.createHash('sha1').update(seed).digest('hex').slice(0, 16)}`;

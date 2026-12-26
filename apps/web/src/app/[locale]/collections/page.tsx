@@ -46,7 +46,8 @@ export default async function CollectionsPage({
     );
     collections = res.rows.map((r) => ({
       ...(r as unknown as PublicCollection),
-      verse_count: Number((r as { verse_count?: number | string }).verse_count ?? 0)
+      verse_count: Number((r as { verse_count?: number | string }).verse_count ?? 0),
+      children_count: Number((r as { children_count?: number | string }).children_count ?? 0)
     }));
   } catch {
     collections = null;

@@ -61,7 +61,8 @@ export async function GET(request: Request) {
 
     const collections = result.rows.map((row) => ({
       ...row,
-      verse_count: Number((row as { verse_count?: number | string }).verse_count ?? 0)
+      verse_count: Number((row as { verse_count?: number | string }).verse_count ?? 0),
+      children_count: Number((row as { children_count?: number | string }).children_count ?? 0)
     }));
 
     return NextResponse.json({ collections }, { headers: { 'Cache-Control': 'no-store' } });
