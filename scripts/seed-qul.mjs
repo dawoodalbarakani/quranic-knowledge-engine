@@ -82,7 +82,7 @@ function recordKind(resourcePath, key) {
   return 'other';
 }
 
-function sqliteTables(bytes, tempDir, filename) {
+export function sqliteTables(bytes, tempDir, filename) {
   const file = path.join(tempDir, filename);
   fs.writeFileSync(file, bytes);
   const db = new DatabaseSync(file, { readOnly: true });
