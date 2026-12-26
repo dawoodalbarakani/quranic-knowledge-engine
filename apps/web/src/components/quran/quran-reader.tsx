@@ -15,8 +15,7 @@ import {
   LogIn,
   Search,
   Trash2,
-  Type,
-
+  Type
 } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { Badge } from '@/components/ui/badge';
