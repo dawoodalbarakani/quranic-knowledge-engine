@@ -130,6 +130,15 @@ export async function DELETE(
 
   try {
     const db = getDb();
+    const children = await db.query(
+      'SELECT id FROM qke_pattern_collections WHERE parent_collection_id=$1 LIMIT 1', [id]
+    );
+    if (children.rowCount > 0) {
+      return NextResponse.json(
+        { error: 'Delete or reassign child pattern groups before deleting this parent.' },
+        { status: 409 }
+      );
+    }
     const res = await db.query('DELETE FROM qke_pattern_collections WHERE id = $1', [id]);
     if (res.rowCount === 0) {
       return NextResponse.json({ error: 'Collection not found.' }, { status: 404 });
