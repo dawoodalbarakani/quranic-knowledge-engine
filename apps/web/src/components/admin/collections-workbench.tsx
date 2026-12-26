@@ -501,7 +501,7 @@ export function CollectionsWorkbench({
         </Card>
       </div>
 
-      <Card className="gap-0 overflow-hidden p-0">
+      <Card className="hidden gap-0 overflow-hidden p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-semibold text-foreground">{t('Collections queue', 'قائمة المجموعات')}</h2>
