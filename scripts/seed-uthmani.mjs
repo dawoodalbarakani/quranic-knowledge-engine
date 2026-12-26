@@ -307,6 +307,10 @@ export async function seedUthmani({ databaseUrl = process.env.DATABASE_URL } = {
       await verifyCanonicalRows(client, source, batchId, editionId);
 
       await client.query(
+        "UPDATE import_batches SET status='imported', completed_at=now() WHERE id=$1",
+        [batchId]
+      );
+      await client.query(
         `INSERT INTO qke_uthmani_seed_manifest
           (dataset_key, import_batch_id, edition_id, verses_source_sha256, words_source_sha256, shards_sha256,
            verse_record_count, word_record_count, source_identity_status, license_status)
@@ -317,10 +321,6 @@ export async function seedUthmani({ databaseUrl = process.env.DATABASE_URL } = {
           source.validation.summary.wordRecords, source.manifest.sourceIdentityStatus,
           source.manifest.licenseStatus
         ]
-      );
-      await client.query(
-        "UPDATE import_batches SET status='imported', completed_at=now() WHERE id=$1",
-        [batchId]
       );
     }
     await client.query('COMMIT');
