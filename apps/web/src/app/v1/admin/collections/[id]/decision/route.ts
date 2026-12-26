@@ -34,7 +34,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       const found = await client.query<{ review_status: string; parent_collection_id: string | null }>(
         'SELECT review_status,parent_collection_id FROM qke_pattern_collections WHERE id=$1 FOR UPDATE', [id]
       );
-      if (!found.rowCount) return { status: 404, error: 'Collection not found.' };
+      if (!found.rowCount) return { status: 404 as const, error: 'Collection not found.' };
       const previous = found.rows[0].review_status;
       const parentId = found.rows[0].parent_collection_id;
       if (['approved','published'].includes(status) && parentId) {
@@ -42,7 +42,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           'SELECT review_status FROM qke_pattern_collections WHERE id=$1 FOR UPDATE', [parentId]
         );
         if (!parent.rowCount || !['approved','published'].includes(parent.rows[0].review_status)) {
-          return { status: 409, error: 'Approve or publish the parent pattern group first.' };
+          return { status: 409 as const, error: 'Approve or publish the parent pattern group first.' };
         }
       }
       if (!['approved','published'].includes(status)) {
@@ -50,7 +50,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           `SELECT id FROM qke_pattern_collections WHERE parent_collection_id=$1
            AND review_status IN ('approved','published') LIMIT 1`, [id]
         );
-        if (children.rowCount) return { status: 409, error: 'Unpublish approved child groups before changing this parent.' };
+        if (children.rowCount) return { status: 409 as const, error: 'Unpublish approved child groups before changing this parent.' };
       }
       const now = new Date().toISOString();
       await client.query('UPDATE qke_pattern_collections SET review_status=$1,updated_at=$2 WHERE id=$3', [status,now,id]);
@@ -60,7 +60,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [newUuid(),id,previous,status,reviewer.id,reviewer.displayName,rationale,{source:'single_review'},now]
       );
-      return { status: 200, reviewStatus: status, previousStatus: previous };
+      return { status: 200 as const, reviewStatus: status, previousStatus: previous };
     });
     if (result.status !== 200) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ ok: true, ...result }, { headers: { 'Cache-Control': 'no-store' } });
