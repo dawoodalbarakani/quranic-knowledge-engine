@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -95,7 +95,7 @@ export function PatternHierarchyReview({ locale, collections }: { locale: string
     setSelected(current => checked ? [...new Set([...current,id])] : current.filter(x => x !== id));
   }
 
-  function renderTree(parentId: string | null, depth = 0): React.ReactNode {
+  function renderTree(parentId: string | null, depth = 0): ReactNode {
     return (children.get(parentId) ?? []).filter(item => matching.has(item.id)).map(item => {
       const descendants = children.get(item.id) ?? [];
       const hasChildren = descendants.length > 0;
