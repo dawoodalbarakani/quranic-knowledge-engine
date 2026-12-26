@@ -48,7 +48,7 @@ function createTempMcpDb() {
     CREATE TABLE qke_user_roles (user_id TEXT NOT NULL, role_id TEXT NOT NULL, PRIMARY KEY(user_id, role_id));
     CREATE TABLE qke_auth_sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_sha256 TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL, revoked_at TEXT, last_seen_at TEXT, user_agent TEXT, ip_address TEXT, created_at TEXT NOT NULL);
     CREATE TABLE import_batches (id TEXT PRIMARY KEY, source_id TEXT, source_filename TEXT, source_sha256 TEXT, importer_version TEXT, status TEXT NOT NULL, report TEXT NOT NULL DEFAULT '{}', created_at TEXT, completed_at TEXT);
-    CREATE TABLE quran_verses (id TEXT PRIMARY KEY, surah_number INTEGER NOT NULL, ayah_number INTEGER NOT NULL, text_original TEXT NOT NULL);
+    CREATE TABLE quran_verses (id TEXT PRIMARY KEY, surah_number INTEGER NOT NULL, ayah_number INTEGER NOT NULL);
     CREATE TABLE qke_search_verse_documents (import_batch_id TEXT NOT NULL, source_record_key TEXT NOT NULL, surah_number INTEGER NOT NULL, ayah_number INTEGER NOT NULL, text_original TEXT NOT NULL, normalized_text TEXT NOT NULL, PRIMARY KEY(import_batch_id, source_record_key));
     CREATE TABLE quran_word_occurrences (id TEXT PRIMARY KEY, import_batch_id TEXT, source_record_key TEXT, verse_id TEXT, position INTEGER NOT NULL, source_text TEXT NOT NULL, canonical_occurrence_key TEXT);
     CREATE TABLE qke_search_word_documents (import_batch_id TEXT NOT NULL, source_record_key TEXT NOT NULL, surah_number INTEGER NOT NULL, ayah_number INTEGER NOT NULL, word_position INTEGER NOT NULL, text_original TEXT NOT NULL, normalized_text TEXT NOT NULL, PRIMARY KEY(import_batch_id, source_record_key));
@@ -102,6 +102,17 @@ test('MCP supports API keys, Bearer PATs, scope enforcement, tool disabling, con
   );
   await db.query(
     "INSERT INTO qke_search_verse_documents VALUES ('b1', '1:1', 1, 1, 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', 'بسم الله الرحمن الرحيم')"
+  );
+  // Canonical PostgreSQL schema stores verse text in the search projection, not quran_verses.
+  await db.query("INSERT INTO quran_verses (id, surah_number, ayah_number) VALUES ('v1', 1, 1)");
+  await db.query(
+    "INSERT INTO quran_word_occurrences (id, import_batch_id, source_record_key, verse_id, position, source_text) VALUES ('w1', 'b1', '1:1', 'v1', 2, 'ٱللَّهِ')"
+  );
+  await db.query(
+    "INSERT INTO qke_pattern_collections (id, slug, title_ar, collection_kind, matching_strategy, pattern_original, review_status) VALUES ('c1', 'pattern-bismillah', 'بسم الله', 'verse_opening', 'prefix', 'بسم الله', 'published')"
+  );
+  await db.query(
+    "INSERT INTO qke_pattern_collection_verses (collection_id, import_batch_id, source_record_key, surah_number, ayah_number, match_excerpt, position) VALUES ('c1', 'b1', '1:1', 1, 1, 'بسم الله', 1)"
   );
 
   // Unauthenticated /mcp returns 401 with WWW-Authenticate resource_metadata
@@ -165,6 +176,39 @@ test('MCP supports API keys, Bearer PATs, scope enforcement, tool disabling, con
     new Request('https://midad.example/mcp', { headers: { Authorization: `Bearer ${adminPat.secret}` } })
   );
   assert.ok(adminPrincipal);
+
+  // Regression: collection lookup accepts both UUID-like IDs and slugs on PostgreSQL.
+  const collectionBySlug = await handleJsonRpcMessage(
+    db,
+    adminPrincipal,
+    { jsonrpc: '2.0', id: 30, method: 'tools/call', params: { name: 'collections_get', arguments: { id: 'pattern-bismillah' } } },
+    'https://midad.example'
+  );
+  assert.equal(collectionBySlug.response?.result?.isError, undefined);
+  assert.equal(collectionBySlug.response?.result?.structuredContent?.collection?.slug, 'pattern-bismillah');
+  assert.equal(collectionBySlug.response?.result?.structuredContent?.verses?.length, 1);
+
+  const collectionById = await handleJsonRpcMessage(
+    db,
+    adminPrincipal,
+    { jsonrpc: '2.0', id: 31, method: 'tools/call', params: { name: 'collections_get', arguments: { id: 'c1' } } },
+    'https://midad.example'
+  );
+  assert.equal(collectionById.response?.result?.isError, undefined);
+  assert.equal(collectionById.response?.result?.structuredContent?.collection?.id, 'c1');
+
+  // Regression: morphology lookup gets verse text from the search projection,
+  // matching the canonical PostgreSQL schema where quran_verses has no text_original column.
+  const morphology = await handleJsonRpcMessage(
+    db,
+    adminPrincipal,
+    { jsonrpc: '2.0', id: 32, method: 'tools/call', params: { name: 'quran_get_word_analysis', arguments: { surah: 1, ayah: 1, position: 2 } } },
+    'https://midad.example'
+  );
+  assert.equal(morphology.response?.result?.isError, undefined);
+  assert.equal(morphology.response?.result?.structuredContent?.found, true);
+  assert.equal(morphology.response?.result?.structuredContent?.word?.verse_text, 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
+  assert.deepEqual(morphology.response?.result?.structuredContent?.analyses, []);
 
   // Verify disabling a tool blocks it
   await updateToolPolicy(db, 'quran_list_surahs', { enabled: false }, adminId);
