@@ -12,3 +12,4 @@ export function qulWordSearchSql(request: QulSearchRequest): { countText: string
 export function qulSurahIndexSql(): { text: string; values: unknown[] };
 export function qulSurahVersesSql(surah: number): { text: string; values: unknown[] };
 export function qulSurahWordsSql(surah: number, ayah?: number | null): { text: string; values: unknown[] };
+export function qulSurahMetadataSql(surah?: number | null): { text: string; values: unknown[] };

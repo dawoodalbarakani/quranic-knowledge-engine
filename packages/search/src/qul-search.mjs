@@ -2,6 +2,7 @@ const VERSE_SEARCH = 'quran-script/uthmani-simple-ayah-by-ayah/uthmani-simple.js
 const VERSE_DISPLAY = 'quran-script/uthmani-ayah-by-ayah/uthmani.json.zip';
 const WORD_SEARCH = 'quran-script/uthmani-simple-word-by-word/uthmani-simple.json.zip';
 const WORD_DISPLAY = 'quran-script/uthmani-word-by-word/uthmani.json.zip';
+const SURAH_METADATA = 'quran-metadata/surah-names/quran-metadata-surah-name.json.zip';
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
@@ -102,5 +103,22 @@ export function qulSurahWordsSql(surah, ayah = null) {
         ${ayah === null ? '' : 'AND w.ayah_number=$2'}
       ORDER BY w.ayah_number,w.word_position`,
     values
+  };
+}
+
+export function qulSurahMetadataSql(surah = null) {
+  return {
+    text: `SELECT (payload->>'id')::int AS number,
+        payload->>'name_arabic' AS name_ar,
+        payload->>'name_simple' AS name_en,
+        payload->>'revelation_place' AS revelation,
+        (payload->>'verses_count')::int AS ayah_count
+      FROM qke_qul_records
+      WHERE dataset_key=(SELECT dataset_key FROM qke_qul_datasets
+        WHERE resource_path='${SURAH_METADATA}' AND imported=true)
+        AND record_kind='surah_metadata'
+        ${surah === null ? '' : 'AND record_key=$1'}
+      ORDER BY (payload->>'id')::int`,
+    values: surah === null ? [] : [String(surah)]
   };
 }

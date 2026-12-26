@@ -3,6 +3,7 @@ export {
   qulWordSearchSql,
   qulSurahIndexSql,
   qulSurahVersesSql,
-  qulSurahWordsSql
+  qulSurahWordsSql,
+  qulSurahMetadataSql
 } from '../../../../packages/search/src/qul-search.mjs';
 export { buildSearchRequest } from '../../../../packages/search/src/search.mjs';
