@@ -16,7 +16,6 @@ import {
   Search,
   Shapes,
   Sun,
-
   Users
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
